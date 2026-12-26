@@ -5,6 +5,7 @@ import { before, after, test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { atender, conferir, medalha } from "../lib/rotas.js";
 import { banco, q } from "../lib/banco.js";
+import { daSemana, lerPedido, segunda } from "../lib/desafios.js";
 
 const CAR = "2026.10.31-09.14.49", ELK = "Animals.Types.Elk";
 let ipN = 0;
@@ -127,4 +128,88 @@ test("apagar leva tudo", async () => {
 test("todas as tabelas têm RLS", async () => {
   const r = await q("select relname from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and not relrowsecurity");
   assert.deepEqual(r, []);
+});
+
+// ------------------------------------------------------------ partes 2 e 3
+const agora = () => new Date().toISOString();
+const sessaoDe = async token => (await pedir("POST", "trocar", { corpo: { codigo: (await pedir("POST", "codigo", { token })).d.codigo } })).d.sessao;
+const abertos = async () => (await pedir("GET", "desafios")).d.lista;
+
+test("semana: começa segunda 00:00 de Brasília e não repete antes de passar por todas as espécies", () => {
+  const seg = Date.parse("2026-12-21T03:00:00Z");
+  assert.equal(segunda(Date.parse("2026-12-26T23:00:00Z")), seg);
+  assert.equal(segunda(seg), seg);
+  assert.equal(segunda(seg - 1), seg - 7 * 86400_000);
+  assert.equal(daSemana(seg).id, "semana-2026-12-21");
+  const l = Array.from({ length: 15 }, (_, i) => daSemana(seg + i * 7 * 86400_000).especie);
+  assert.equal(new Set(l).size, 15);
+});
+
+test("desafio da semana: dois pedidos juntos criam um só", async () => {
+  await Promise.all([pedir("GET", "desafios"), pedir("GET", "desafios"), pedir("GET", "desafios")]);
+  assert.equal((await q("select count(*)::int as n from pr_desafios where semanal"))[0].n, 1);
+});
+
+test("desafio: criar, filtros, prazo, limite e quem apaga", async () => {
+  for (const c of [{}, { especie: "__proto__", metrica: "pontos", dias: 7 }, { especie: ELK, metrica: "x", dias: 7 }, { especie: ELK, metrica: "pontos", dias: 30 },
+    { especie: ELK, metrica: "pontos", dias: 7, distancia_min: 5 }, { especie: ELK, metrica: "pontos", dias: 7, arma: "'; drop" }]) assert.equal(typeof lerPedido(c), "string");
+  const a = await entrar("Desafiante"), b = await entrar("Rival");
+  assert.equal((await pedir("POST", "desafio", { corpo: { especie: ELK, metrica: "pontos", dias: 7 } })).s, 401);
+  const s = await sessaoDe(a.token);
+  assert.equal((await pedir("POST", "desafio", { token: s, corpo: { especie: ELK, metrica: "distancia", dias: 7, sexo: 0, distancia_min: 100, um_tiro: true, orgao: "Heart" } })).s, 200);
+  const d = (await abertos()).find(x => x.criador_apelido === "Desafiante");
+  assert.ok(d && !("criador" in d));
+  const F = agora(), C2 = "2026.11.02-10.00.00";
+  await mandar(b.token, [abate(1, 200, { feito_em: F, distancia_m: 150 }), abate(2, 200, { feito_em: F, distancia_m: 180 }),
+    abate(3, 200, { feito_em: F, distancia_m: 300, tiros: 2 }), abate(4, 200, { feito_em: F, distancia_m: 310, sexo: 1 }), abate(5, 200, { feito_em: F, distancia_m: 320, orgaos: ["Lungs"] }),
+    abate(6, 200, { feito_em: F, distancia_m: 330, licenca: false }), abate(7, 200, { feito_em: F, distancia_m: 340, calibre_ok: false }), abate(8, 200, { distancia_m: 400 })], C2);
+  const m = (await abertos()).find(x => x.id === d.id).marcas;
+  assert.deepEqual(m.map(x => [x.apelido, x.valor]), [["Rival", 180]]);
+  // chegou depois do prazo
+  await q("update pr_desafios set inicio = now() - interval '5 days', fim = now() - interval '3 days' where id = $1", [d.id]);
+  await q("update pr_abates set feito_em = now() - interval '4 days' where carreira = $1 and identificador = 2", [C2]);
+  assert.equal((await abertos()).find(x => x.id === d.id).marcas.length, 0);
+  await q("update pr_abates set recebido = now() - interval '47 hours' where carreira = $1", [C2]);
+  assert.equal((await abertos()).find(x => x.id === d.id).marcas.length, 1);
+  for (let i = 0; i < 3; i++) assert.equal((await pedir("POST", "desafio", { token: s, corpo: { especie: ELK, metrica: "peso", dias: 1 } })).s, 200);
+  assert.equal((await pedir("POST", "desafio", { token: s, corpo: { especie: ELK, metrica: "peso", dias: 1 } })).s, 400);
+  assert.equal((await pedir("POST", "desafio_apagar", { token: b.token, corpo: { id: d.id } })).s, 404);
+  assert.equal((await pedir("POST", "desafio_apagar", { token: s, corpo: { id: d.id } })).s, 200);
+  assert.equal((await pedir("POST", "desafio_apagar", { token: s, corpo: { id: daSemana(Date.now()).id } })).s, 404);
+});
+
+test("liga do mês: conta pelo mês de Brasília", async () => {
+  const a = await entrar("Virada");
+  await mandar(a.token, [abate(1, 200, { feito_em: "2026-12-01T02:30:00Z" })], "2026.11.03-10.00.00");   // 30/11 23h30 em Brasília
+  const no = async m => (await pedir("GET", "ranking?mes=" + m)).d.geral.some(x => x.apelido === "Virada");
+  assert.equal(await no("2026-11"), true);
+  assert.equal(await no("2026-12"), false);
+  assert.equal((await pedir("GET", "ranking?mes=2026-13")).s, 400);
+});
+
+test("moderação: denunciar, ocultar, bloquear e não voltar com o mesmo save", async () => {
+  const a = await entrar("Suspeito"), b = await entrar("Fiscal"), C3 = "2026.11.04-10.00.00";
+  await mandar(a.token, [abate(1, 390)], C3);
+  const linha = async () => (await pedir("GET", "especie?tag=" + ELK)).d.linhas.find(x => x.apelido === "Suspeito");
+  const { codigo } = await linha();
+  assert.equal(typeof codigo, "string");
+  const den = (t, c) => pedir("POST", "denunciar", { token: t, corpo: { codigo: c, motivo: "pontos demais" } });
+  assert.equal((await den(b.token, Number(codigo))).s, 200);
+  assert.equal((await den(a.token, Number(codigo))).s, 404);          // não denuncia o próprio
+  assert.equal((await pedir("GET", "moderacao", { token: b.token })).s, 403);
+  assert.equal((await pedir("POST", "moderar", { token: b.token, corpo: { acao: "ocultar", codigo } })).s, 403);
+  await q("update pr_jogadores set admin = true where apelido = 'Fiscal'");
+  const m = (await pedir("GET", "moderacao", { token: b.token })).d;
+  assert.deepEqual([m.denuncias[0].apelido, m.denuncias[0].n, m.denuncias[0].motivos], ["Suspeito", 1, ["pontos demais"]]);
+  const mod = corpo => pedir("POST", "moderar", { token: b.token, corpo });
+  assert.equal((await mod({ acao: "ocultar", codigo })).s, 200);
+  assert.equal(await linha(), undefined);
+  assert.equal((await mod({ acao: "mostrar", codigo })).s, 200);
+  assert.ok(await linha());
+  assert.equal((await mod({ acao: "bloquear", apelido: "suspeito" })).s, 200);
+  assert.equal(await linha(), undefined);
+  assert.equal((await mod({ acao: "bloquear", apelido: "Fiscal" })).s, 404);   // a moderação não se bloqueia
+  await pedir("POST", "apagar", { token: a.token });
+  const n = await entrar("Suspeito2");
+  assert.equal((await mandar(n.token, [abate(1, 390)], C3)).s, 403);
 });

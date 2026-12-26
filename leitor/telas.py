@@ -7,6 +7,9 @@ import re
 import sys
 import time
 
+import historia
+import manejo
+import mapa
 from nucleo.populacao import CLASSES
 
 NIVEL = {1: "bronze", 2: "prata", 3: "ouro", 4: "platina"}
@@ -254,6 +257,21 @@ class Telas:
         return [{k: a[k] for k in ("id", "ts", "especie", "especie_nome", "grupo", "sexo_nome", "reserva", "peso_kg", "pontos_trofeu",
                                    "medalha_nivel", "empalhado", "lendario", "arma_nome", "distancia_m")}
                 | {"emblema": a["figuras"]["emblema"]} for a in sorted(ab, key=lambda a: (-(a["medalha_nivel"] or 0), -(a["pontos_trofeu"] or 0)))]
+
+    def nome(self, tag):
+        return (self.base["especies"].get(tag) or {}).get("nome") or tag.split(".")[-1]
+
+    def da_reserva(self, raw, reg, pops):
+        """Manejo, Mapa, Linha do tempo, Jornal e Coleção. Uma que falhe não segura as outras."""
+        v, saida = self.validos(), {}
+        for rota, f in (("manejo", lambda: manejo.tela(reg, pops, v, self.nome)), ("mapa", lambda: mapa.tela(raw, v)),
+                        ("linha", lambda: historia.linha(v)), ("jornal", lambda: historia.jornal(v, reg, self.nome)),
+                        ("colecao", lambda: historia.colecao(v, self.base))):
+            try:
+                saida[rota] = f()
+            except Exception as e:
+                print(rota, repr(e))
+        return saida
 
     def todas(self):
         return {"abates": self.t_abates(), "pontuacao": self.t_pontuacao(), "recordes": self.t_recordes(), "resumo": self.t_resumo(),

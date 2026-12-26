@@ -1,6 +1,6 @@
 # HS3 Player's Rankings
 
-Ranking dos melhores abates do Hunting Simulator 3, lido direto do save. Sem mod.
+Ranking dos melhores abates, desafios, manejo e mapa do Hunting Simulator 3, lidos direto do save. Sem mod.
 
 - **Site:** https://hs3-players-rankings.vercel.app
 - **Leitor para Windows:** [baixar a última versão](https://github.com/yannespza/hs3-players-rankings/releases/latest)

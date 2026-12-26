@@ -118,16 +118,18 @@ class Servico:
             self.lidos[p] = mt
             return
         n = "manejo_" + ld.carreira + ".json"
-        reg = ler_json(self._p(n), {})
+        reg, pops = ler_json(self._p(n), {}), {}
         try:
-            manejo.registrar(reg, manejo.populacoes(ld.raw, mt), ld.abates)
+            pops = manejo.populacoes(ld.raw, mt)
+            manejo.registrar(reg, pops, ld.abates)
             gravar_json(self._p(n), reg)
         except Exception as e:                        # a contagem do Manejo nunca segura o envio dos abates
             print("manejo:", repr(e))
-        ld.raw = None
         t = telas.Telas(ld.abates, self.base)
+        prontas = telas.limpo(t.todas() | t.da_reserva(ld.raw, reg, pops))
+        ld.raw = None
         try:
-            r = envio.sincronizar(self.api, self.estado, ld.carreira, telas.limpo(t.para_ranking()), telas.limpo(t.todas()))
+            r = envio.sincronizar(self.api, self.estado, ld.carreira, telas.limpo(t.para_ranking()), prontas)
         finally:
             gravar_json(self._p("enviado.json"), self.estado)
         self.lidos[p] = mt

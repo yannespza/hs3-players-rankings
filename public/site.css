@@ -48,3 +48,37 @@ button.ficha-l:hover { background: var(--papel-3); }
   .topo-acoes .btn { padding: 4px 10px; font-size: 12px; }
 }
 @media (max-width: 820px) { .v-parque .local h1#nome-reserva { font-size: 18px !important; } }
+/* Reserva, desafios e moderação */
+.clica { cursor: pointer; }
+.sel-reserva { margin-bottom: 12px; }
+.mj-quadros { margin: 0 0 8px; }
+.cz-tab .esp { min-width: 170px; }
+.mj-alerta-censo { margin-top: 14px; }
+.mj-alerta-censo ul { margin: 6px 0; padding-left: 20px; display: grid; gap: 4px; }
+.mp-topo { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+.mp-topo .sel-reserva { margin: 0; }
+.mp-topo select { padding: 6px 8px; max-width: 100%; }
+.mp-camadas { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.mp-camadas label { display: inline-flex; gap: 6px; align-items: center; font: 700 14px var(--cond); cursor: pointer; min-height: 32px; }
+.mp-camadas input { width: 18px; height: 18px; accent-color: var(--ferrugem); }
+.mp-mapa { height: min(72vh, 860px); border: 3px solid var(--tinta); border-radius: 8px; background: #17150f; z-index: 0; }
+.mp-nevoa { image-rendering: auto; filter: blur(1px); }
+.mp-lugar { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 1px #000); }
+.mp-ponto { display: block; width: 10px; height: 10px; border-radius: 50%; background: #1e88e5; border: 2px solid #fff; }
+.mp-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0; font-size: 13px; }
+.mp-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.mk-zona { display: grid; place-items: center; color: #fff; }
+.mk-zona .sil-img { display: block; }
+.desafio.semanal { border-width: 3px; }
+.desafio + .desafio { margin-top: 10px; }
+.desafio-form label { display: grid; gap: 4px; font: 700 13px var(--cond); }
+.desafio-form select, .desafio-form input[type=number] { padding: 7px 8px; max-width: 100%; min-width: 0; }
+.desafio-form .des-um, .desafio-form label.des-um { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; }
+.des-um input { width: 18px; height: 18px; }
+.rk-den { margin-left: 8px; padding: 4px 8px; border: 0; background: none; color: var(--liquen); opacity: .6; cursor: pointer; font-size: 15px; }
+.rk-den:hover { opacity: 1; color: var(--sangue); }
+.entrar-form .den-motivo { flex: 1 1 260px; font: 400 16px var(--corpo); letter-spacing: 0; text-transform: none; }
+.mod-item { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.mod-item ul { margin: 4px 0 0; padding-left: 18px; }
+.mod-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: start; }
+@media (max-width: 820px) { .mp-mapa { height: min(62vh, calc(100vw - 48px)); } .trilho button { letter-spacing: 0 !important; } }

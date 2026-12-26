@@ -7,10 +7,11 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-from nucleo import populacao, tiros_save
+from nucleo import ano_jogo, populacao, tiros_save
 
 EPOCA = datetime(1, 1, 1, tzinfo=timezone.utc)
 RESERVAS = (("Colorado", "Colorado_BlockOut"), ("Texas", "Texas_a"))
+PELAGENS = {"Albino": "Albino", "Melanistic": "Melânico", "Piebald": "Malhado"}
 PARADO_S = 5                      # o jogo pode gravar duas vezes seguidas: só lê com o arquivo quieto
 
 
@@ -91,7 +92,9 @@ def _juntar(a, t):
         "sexo": a.get("sexo"), "sexo_nome": {0: "Macho", 1: "Fêmea"}.get(a.get("sexo")),
         "peso_kg": a.get("peso_kg"), "idade_dias": a.get("idade_dias"), "faixa_idade": a.get("faixa_idade"),
         "genetica": a.get("genetica"), "potencial": a.get("potencial"), "pontuacao_bruta": a.get("pontuacao"),
-        "lendario": t.get("lendario") not in ("None", "", None), "empalhado": "Animals.Taxidermized" in t["marcas"],
+        "lendario": t.get("lendario") not in ("None", "", None),
+        "pelagem": PELAGENS.get(t.get("lendario")), "dia_jogo": ano_jogo.numero_dia(morte.timestamp() * 1000) if morte else None,
+        "empalhado": "Animals.Taxidermized" in t["marcas"],
         "segundos_ate_morte": t.get("segundos_ate_morte"), "galhada": t.get("galhada"), "pelo_bruto": t.get("pelo"),
         "arma": p0.get("arma"), "municao": p0.get("municao"), "distancia_m": p0.get("distancia_m"),
         "torre": p0.get("torre"), "tiros": len(lista), "tiros_save": lista,

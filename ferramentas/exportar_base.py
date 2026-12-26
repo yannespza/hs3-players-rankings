@@ -48,6 +48,54 @@ def silhueta(origem, destino):
         (out.crop(caixa) if caixa else out).save(destino, "WEBP", quality=84, method=6)
 
 
+CATEGORIAS = {"Campsite": ("acampamento", "Acampamento"), "HuntingStructure": ("estrutura", "Estrutura de caça"), "Lodge": ("servico", "Sede de caça"),
+              "TravelPoint": ("servico", "Ponto de viagem"), "Butcher": ("agente", "Açougueiro"), "Ranger": ("agente", "Guarda-florestal"),
+              "SportsShooter": ("agente", "Atirador esportivo"), "DogHandler": ("agente", "Adestrador de cães")}
+LUGARES = {"GasStation": "Posto de gasolina", "AbandonedChurch": "Igreja abandonada", "AbandonedHouse": "Casa abandonada", "AbandonedMine": "Mina abandonada",
+           "Cabin": "Cabana", "CampGround": "Área de camping", "ChurchRuins": "Ruínas da igreja", "Farm": "Fazenda", "FortRuins": "Ruínas do forte",
+           "GhostTown": "Cidade fantasma", "Observatory": "Observatório", "OilRigs": "Poços de petróleo", "RadioTower": "Torre de rádio",
+           "RockFormation": "Formação rochosa", "SmallShed": "Galpão", "SolarFarm": "Usina solar", "TollBooth": "Pedágio", "WaterfallAndBridge": "Cachoeira e ponte",
+           "AbandonedCabin": "Cabana abandonada", "CollapsedTunnel": "Túnel desmoronado", "Dam": "Represa", "FishingHuts": "Cabanas de pesca", "Fort": "Forte",
+           "WaterMill": "Moinho d'água", "WindTurbines": "Turbinas eólicas"}
+
+
+def lugar(tipo):
+    """DA_TX_GasStation_01_MapIconData → ("lugar", "Posto de gasolina"). None: ícone que não é lugar (cão, pino, serviço da sede)."""
+    n = re.sub(r"_?\d+$", "", re.sub(r"^DA_(TX_|CO_)?|_MapIconData$", "", tipo))
+    if n in CATEGORIAS:
+        return CATEGORIAS[n]
+    if n.startswith("Watchtower"):
+        return "torre", "Torre de observação"
+    return ("lugar", LUGARES[n]) if n in LUGARES else None
+
+
+def exportar_mapas(pasta):
+    """Lugares e zonas de cada reserva (metros) e a imagem do mapa em dois tamanhos."""
+    Image.MAX_IMAGE_PIXELS = None
+    saida, fora, icone_de = {}, set(), {}                       # um ícone por tipo de lugar
+    destino = os.path.join(RAIZ, "public", "mapas")
+    os.makedirs(destino, exist_ok=True)
+    for r in ("Colorado_BlockOut", "Texas_a"):
+        ler = lambda n: json.load(open(os.path.join(pasta, f"{n}_{r}.json"), encoding="utf-8"))
+        lug = []
+        for p in sorted(ler("pois"), key=lambda p: p["tipo"]):
+            t = lugar(p["tipo"])
+            if t:
+                lug.append([p["hash"], round(p["x"] / 100), round(p["y"] / 100), t[0], int(t[0] in ("agente", "servico")), t[1], icone_de.setdefault(t[1], p["tipo"])])
+            else:
+                fora.add(p["tipo"])
+        saida[r] = {"lado": round(ler("mapa")["tamanho_mundo"] / 100), "lugares": lug,
+                    "zonas": [[z["hash"], round(z["x"] / 100), round(z["y"] / 100), z["tipo"], z["especie"]] for z in ler("zonas")]}
+        with Image.open(os.path.join(pasta, f"mapa_{r}.png")) as im:
+            im = im.convert("RGB")
+            for lado in (4096, 2048):
+                if os.path.exists(os.path.join(destino, f"{r}_{lado}.webp")):
+                    continue
+                im.resize((lado, lado), Image.LANCZOS).save(os.path.join(destino, f"{r}_{lado}.webp"), "WEBP", quality=72, method=4)
+    print("ícones fora do mapa:", sorted(fora))
+    return saida
+
+
 def main(pasta):
     with open(os.path.join(pasta, "jogo_dados.json"), encoding="utf-8") as f:
         jd = json.load(f)
@@ -59,7 +107,8 @@ def main(pasta):
     def usar(nome, lado=220):
         if not nome or nome not in tem:
             return None
-        icone(os.path.join(img, nome), os.path.join(saida, web(nome)), lado)
+        if not os.path.exists(os.path.join(saida, web(nome))):
+            icone(os.path.join(img, nome), os.path.join(saida, web(nome)), lado)
         return web(nome)
 
     titulos = {a["tag"]: a.get("titulo") or a.get("nome") for a in jd["animais"] if a.get("tag")}
@@ -77,7 +126,7 @@ def main(pasta):
         esp[tag] = {"nome": especies.nome_especie(tag), "grupo": g, "grupo_nome": gn, "reservas": reservas,
                     "macho": faixas(med), "femea": faixas(e.get("medalhas_femea") or med),
                     "max": e.get("medalha_max"), "max_femea": e.get("medalha_max_femea") or e.get("medalha_max"),
-                    "emblema": usar(emblemas.get(tag))}
+                    "emblema": usar(emblemas.get(tag)), "grande": e.get("tipo_caca") in ("Animals.HuntType.Big", "Animals.HuntType.Predators")}
     itens = {}
     for c in jd["itens"]:
         t = c.get("tipo") or ""
@@ -89,11 +138,15 @@ def main(pasta):
         n = t.get("imagem")
         if t["tag"].startswith(("Animals.Types", "Animals.Organs")) and n in tem:
             tags[t["tag"]] = usar(n, 128)
-            if t["tag"].startswith("Animals.Types"):
+            if t["tag"].startswith("Animals.Types") and not os.path.exists(os.path.join(saida, "sil_" + web(n))):
                 silhueta(os.path.join(img, n), os.path.join(saida, "sil_" + web(n)))
     medalhas = {f"{tipo}.{n}": usar(f"medalha_{tipo}_{n}.png", 160) for tipo in ("Animal", "Hunt") for n in NIVEIS}
     mapa = {n[len("mapicon_"):-4]: usar(n, 96) for n in tem if n.startswith("mapicon_")}
-    base = {"especies": esp, "itens": itens, "tags": tags, "medalhas": medalhas, "mapa": mapa}
+    m = exportar_mapas(pasta)
+    with open(os.path.join(RAIZ, "leitor", "base", "mapa.json"), "w", encoding="utf-8") as f:
+        json.dump(m, f, ensure_ascii=False, separators=(",", ":"))
+    lados = {r: x["lado"] for r, x in m.items()}
+    base = {"lados": lados, "especies": esp, "itens": itens, "tags": tags, "medalhas": medalhas, "mapa": mapa}
     for d in ("leitor", "public"):
         os.makedirs(os.path.join(RAIZ, d, "base"), exist_ok=True)
         with open(os.path.join(RAIZ, d, "base", "base.json"), "w", encoding="utf-8") as f:

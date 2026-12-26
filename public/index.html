@@ -7,6 +7,7 @@
 <meta name="description" content="Ranking dos melhores abates do Hunting Simulator 3, lido do save. Sem mod.">
 <meta name="theme-color" content="#3a2316">
 <link rel="icon" href="/icone.png">
+<link rel="stylesheet" href="/lib/leaflet.css">
 <link rel="stylesheet" href="/estilo.css">
 <link rel="stylesheet" href="/tema.css">
 <link rel="stylesheet" href="/visuais/base.css">
@@ -17,7 +18,9 @@
   <nav class="trilho" id="abas" aria-label="Seções">
     <div class="marca"><div class="marca-selo">HS3</div></div>
     <button data-f="ir" data-id="ranking"><svg viewBox="0 0 24 24"><path d="M4 21v-8h5v8M9 21V4h6v17M15 21V9h5v12M3 21h18"/></svg><span>Ranking</span></button>
-    <button data-f="ir" data-id="meus"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 1v4M12 19v4M1 12h4M19 12h4"/></svg><span>Meus abates</span></button>
+    <button data-f="ir" data-id="desafios"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/></svg><span>Desafios</span></button>
+    <button data-f="ir" data-id="meus"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 1v4M12 19v4M1 12h4M19 12h4"/></svg><span>Caçadas</span></button>
+    <button data-f="ir" data-id="reserva"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14"/></svg><span>Reserva</span></button>
     <button data-f="ir" data-id="leitor"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Leitor</span></button>
     <button class="trilho-config" data-f="abrirVisuais"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8ZM7.5 12h.01M9.5 8h.01M14.5 8h.01"/></svg><span>Visual</span></button>
   </nav>
@@ -27,17 +30,23 @@
   </header>
   <main class="palco"><section class="mapa-papel">
     <div class="painel-papel" id="p-ranking"></div>
+    <div class="painel-papel" id="p-desafios"></div>
     <div class="painel-papel" id="p-meus"></div>
+    <div class="painel-papel" id="p-reserva"></div>
     <div class="painel-papel" id="p-leitor"></div>
+    <div class="painel-papel" id="p-moderacao"></div>
   </section></main>
 </div>
 <noscript>Este site precisa de JavaScript ligado.</noscript>
+<script src="/lib/leaflet.js"></script>
 <script src="/js/util.js"></script>
 <script src="/js/base.js"></script>
 <script src="/js/visuais.js"></script>
 <script src="/js/abates.js"></script>
 <script src="/js/telas.js"></script>
+<script src="/js/reserva.js"></script>
 <script src="/js/ranking.js"></script>
+<script src="/js/desafios.js"></script>
 <script src="/js/app.js"></script>
 </body>
 </html>
