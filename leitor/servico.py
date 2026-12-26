@@ -1,0 +1,138 @@
+"""O trabalho do leitor: vê se o save mudou, lê, conta o Manejo e envia. Guarda os dados dele em
+%LOCALAPPDATA%\\HS3PlayersRankings e nunca escreve na pasta do jogo."""
+import gc
+import json
+import os
+import threading
+import time
+
+import abates
+import envio
+import manejo
+import telas
+
+VERSAO = "1.0.0"
+try:
+    from versao import VERSAO                       # gravado na hora de montar o instalador
+except ImportError:
+    pass
+
+
+def pasta_dados():
+    p = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "HS3PlayersRankings")
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def ler_json(p, padrao):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return padrao
+
+
+def gravar_json(p, v):
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(p + ".tmp", p)
+
+
+class Servico:
+    def __init__(self, pasta=None, saves=None, api=None):
+        self.pasta, self.saves = pasta or pasta_dados(), saves
+        self.conta = ler_json(self._p("conta.json"), {})
+        self.estado = ler_json(self._p("enviado.json"), {})
+        self.cfg = ler_json(self._p("ajustes.json"), {})
+        self.api = api or envio.Api(versao=VERSAO)
+        self.api.token = self.conta.get("token")
+        self.base = telas.carregar_base()
+        self.lidos, self.situacao, self.trava = {}, "Procurando o save do jogo…", threading.Lock()
+
+    def _p(self, n):
+        return os.path.join(self.pasta, n)
+
+    # -------------------------------------------------------- conta
+    def entrar(self, apelido):
+        self._guardar_conta(self.api.pedir("POST", "entrar", {"apelido": apelido, "aceite": 1}))
+
+    def recuperar(self, codigo):
+        c = self.api.pedir("POST", "recuperar", {"codigo": codigo})
+        self._guardar_conta(dict(c, recuperacao=codigo.strip().upper()))
+
+    def _guardar_conta(self, c):
+        with self.trava:
+            self.conta, self.estado, self.lidos = c, {}, {}
+            self.api.token = c["token"]
+            gravar_json(self._p("conta.json"), c)
+            gravar_json(self._p("enviado.json"), {})
+            self.situacao = "Lendo o save…"
+
+    def apagar_conta(self):
+        self.api.pedir("POST", "apagar")
+        with self.trava:
+            self.conta, self.estado, self.api.token, self.lidos = {}, {}, None, {}
+            for n in ("conta.json", "enviado.json"):
+                if os.path.exists(self._p(n)):
+                    os.remove(self._p(n))
+
+    def codigo(self):
+        return self.api.pedir("POST", "codigo")["codigo"]
+
+    # -------------------------------------------------------- volta
+    def volta(self):
+        """Uma passada por todos os saves do PC. Chamada a cada poucos segundos."""
+        if not self.conta.get("token") or self.cfg.get("pausado"):
+            self.situacao = "Pausado" if self.cfg.get("pausado") else "Falta entrar no ranking"
+            return
+        with self.trava:
+            lista = abates.achar_saves(self.saves)
+            if not lista:
+                self.situacao = "Não achei o save do Hunting Simulator 3 neste PC"
+                return
+            for p in lista:
+                try:
+                    mt = os.path.getmtime(p)
+                    if self.lidos.get(p) == mt or not abates.quieto(p):
+                        continue
+                    self._um(p, mt)
+                except envio.SemInternet:
+                    self.situacao = "Sem internet: envio assim que voltar"
+                    return
+                except envio.Recusado as e:
+                    self.situacao = "A conta foi trocada de PC: entre de novo com o código de recuperação" if e.status == 401 else str(e)
+                    if e.status != 429:
+                        self.lidos[p] = mt           # o site não aceitou: só tenta de novo quando o save mudar
+                    return
+                except OSError:
+                    continue                          # o jogo está gravando: fica para a próxima volta
+                finally:
+                    gc.collect()                      # o save aberto ocupa ~55 MB
+
+    def _um(self, p, mt):
+        ld = abates.ler_abates(p)
+        if ld.erro == "gravando":
+            return
+        if ld.erro == "formato":
+            self.situacao = "O jogo mudou o formato do save: aguarde uma versão nova do leitor"
+            self.lidos[p] = mt
+            return
+        n = "manejo_" + ld.carreira + ".json"
+        reg = ler_json(self._p(n), {})
+        try:
+            manejo.registrar(reg, manejo.populacoes(ld.raw, mt), ld.abates)
+            gravar_json(self._p(n), reg)
+        except Exception as e:                        # a contagem do Manejo nunca segura o envio dos abates
+            print("manejo:", repr(e))
+        ld.raw = None
+        t = telas.Telas(ld.abates, self.base)
+        try:
+            r = envio.sincronizar(self.api, self.estado, ld.carreira, telas.limpo(t.para_ranking()), telas.limpo(t.todas()))
+        finally:
+            gravar_json(self._p("enviado.json"), self.estado)
+        self.lidos[p] = mt
+        fora = self.estado[ld.carreira]["fora"] = self.estado[ld.carreira].get("fora", 0) + r["de_outra_conta"]
+        gravar_json(self._p("enviado.json"), self.estado)
+        self.situacao = f"{len(t.validos()) - fora} abates no ranking · enviado às {time.strftime('%H:%M')}"
+        if fora:
+            self.situacao += f" · {fora} já estavam em outra conta"

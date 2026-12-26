@@ -1,0 +1,36 @@
+name: Leitor
+on:
+  push:
+    branches: [main]
+    paths: ["leitor/**", ".github/workflows/leitor.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: leitor
+jobs:
+  montar:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: leitor, shell: bash } }
+    env: { VERSAO: "1.0.${{ github.run_number }}", PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s testes -t .
+      - run: echo "VERSAO = \"$VERSAO\"" > versao.py
+      - run: pyinstaller --noconfirm --onedir --windowed --name HS3PlayersRankings --icon icone.ico --add-data "base;base" --add-data "icone.png;." --add-data "icone.ico;." --hidden-import pystray._win32 --hidden-import versao main.py
+      - name: Conferir se abre
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\HS3PlayersRankings\HS3PlayersRankings.exe -ArgumentList "--teste" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Instalador
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup --no-progress -y; }
+          & $iscc "/DVersao=$env:VERSAO" instalador.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v$VERSAO" saida/HS3PlayersRankings-Setup.exe --title "Leitor $VERSAO" --notes "Leitor do HS3 Player's Rankings. Só lê o save; não muda nada no jogo." --latest

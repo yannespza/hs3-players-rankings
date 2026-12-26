@@ -1,0 +1,16 @@
+{
+  "name": "hs3-players-rankings",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node banco/migrar.mjs",
+    "test": "node --test testes/*.test.js"
+  },
+  "dependencies": {
+    "@vercel/functions": "^4.0.8",
+    "pg": "^8.23.1"
+  }
+}
