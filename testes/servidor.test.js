@@ -213,3 +213,10 @@ test("moderação: denunciar, ocultar, bloquear e não voltar com o mesmo save",
   const n = await entrar("Suspeito2");
   assert.equal((await mandar(n.token, [abate(1, 390)], C3)).s, 403);
 });
+
+test("o nome do arquivo da API não ocupa um parâmetro usado pelas rotas (a Vercel põe os dois na mesma lista)", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const [, nome] = /^\[(\w+)\]\.js$/.exec(readdirSync("api")[0]);
+  const usados = [...readFileSync("lib/rotas.js", "utf8").matchAll(/searchParams\.get\("(\w+)"\)/g)].map(m => m[1]);
+  assert.ok(usados.includes("rota") && !usados.includes(nome));
+});
