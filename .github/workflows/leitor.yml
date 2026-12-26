@@ -32,5 +32,20 @@ jobs:
           if (!(Test-Path $iscc)) { choco install innosetup --no-progress -y; }
           & $iscc "/DVersao=$env:VERSAO" instalador.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Instalar, atualizar com o leitor aberto e desinstalar
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\HS3PlayersRankings\HS3PlayersRankings.exe"
+          $log = "$env:RUNNER_TEMP\setup.log"
+          Start-Process saida\HS3PlayersRankings-Setup.exe -ArgumentList "/VERYSILENT" -Wait
+          Start-Process $exe; Start-Sleep 5
+          if (!(Get-Process HS3PlayersRankings -ErrorAction SilentlyContinue)) { throw "o leitor nao abriu" }
+          $p = Start-Process saida\HS3PlayersRankings-Setup.exe -ArgumentList "/VERYSILENT","/LOG=$log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 30; throw "a atualizacao falhou" }
+          if (Get-Process HS3PlayersRankings -ErrorAction SilentlyContinue) { throw "o leitor antigo continuou aberto" }
+          $p = Start-Process $exe -ArgumentList "--teste" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "a versao nova nao abre" }
+          Start-Process "$env:LOCALAPPDATA\Programs\HS3PlayersRankings\unins000.exe" -ArgumentList "/VERYSILENT" -Wait; Start-Sleep 3
+          if (Test-Path $exe) { throw "sobrou depois de desinstalar" }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "v$VERSAO" saida/HS3PlayersRankings-Setup.exe --title "Leitor $VERSAO" --notes "Leitor do HS3 Player's Rankings. Só lê o save; não muda nada no jogo." --latest

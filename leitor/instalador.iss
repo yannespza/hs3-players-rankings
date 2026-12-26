@@ -15,7 +15,7 @@ UninstallDisplayIcon={app}\HS3PlayersRankings.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+CloseApplications=no
 
 [Languages]
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -41,3 +41,14 @@ Filename: "{cmd}"; Parameters: "/C taskkill /F /IM HS3PlayersRankings.exe"; Flag
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "HS3PlayersRankings"; Flags: uninsdeletevalue dontcreatekey
+
+[Code]
+// o leitor fica perto do relógio e não fecha pelo aviso do Windows: o instalador fecha antes de trocar os arquivos
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  R: Integer;
+begin
+  Exec(ExpandConstant('{cmd}'), '/C taskkill /F /IM HS3PlayersRankings.exe', '', SW_HIDE, ewWaitUntilTerminated, R);
+  Sleep(800);
+  Result := '';
+end;
