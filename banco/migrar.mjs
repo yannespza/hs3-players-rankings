@@ -8,7 +8,8 @@ if (process.env.VERCEL && process.env.VERCEL_ENV !== "production") {
   process.exit(0);
 }
 if (!url) throw new Error("sem DATABASE_URL");
-const c = new pg.Client({ connectionString: url });
+console.log("região do banco:", (/\.([a-z]+-[a-z]+-\d)\./.exec(new URL(url).hostname) || [])[1] || "local");
+const c = new pg.Client({ connectionString: url.replace("sslmode=require", "sslmode=verify-full") });
 await c.connect();
 try {
   await c.query("select pg_advisory_lock(3003)");

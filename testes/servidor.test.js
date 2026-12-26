@@ -24,7 +24,7 @@ before(async () => {
   await q("drop schema public cascade; create schema public");
   const rodar = () => execFileSync("node", ["banco/migrar.mjs"], { env: { ...process.env, VERCEL: "" } }).toString();
   assert.match(rodar(), /001_base/);
-  assert.equal(rodar(), ""); // a segunda vez não repete
+  assert.doesNotMatch(rodar(), /aplicado/); // a segunda vez não repete
 });
 after(() => banco().end());
 

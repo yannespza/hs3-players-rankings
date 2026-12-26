@@ -17,9 +17,9 @@ async function renderRanking() {
       ${d.geral.map((x, i) => `<tr class="${x.apelido === eu ? "placar-eu" : ""} ${i < 3 ? "p" + (i + 1) : ""}"><td class="pos">${i + 1}</td><td class="cacador"><b>${esc(x.apelido)}</b>${x.apelido === eu ? " <small>(você)</small>" : ""}<small class="so-cel">${[[x.platinas, "platina"], [x.ouros, "ouro"], [x.pratas, "prata"], [x.bronzes, "bronze"]].filter(m => m[0]).map(m => m.join(" ")).join(" · ")}</small></td>
         <td class="nr"><strong>${fmt(x.pontos)}</strong></td><td class="nr so-largo">${x.platinas}</td><td class="nr so-largo">${x.ouros}</td><td class="nr so-largo">${x.pratas}</td><td class="nr so-largo">${x.bronzes}</td><td class="nr so-largo">${x.especies}</td></tr>`).join("")}</tbody></table>
       <p class="item-sub">Conta a melhor medalha de cada espécie: platina 8, ouro 4, prata 2, bronze 1. Repetir a mesma espécie não soma.</p>` : `<p class="vazio">Ninguém enviou abates daqui ainda. O primeiro lugar está livre.</p>`}</section>
-    <section><h3>Por espécie</h3><div class="rk-especies">${d.especies.slice().sort((a, b) => nomeEspecie(a.especie).localeCompare(nomeEspecie(b.especie), "pt-BR")).map(x => `<button class="ficha-l com-extra ${MED_N[x.medalha] || ""}" data-f="rkAbrir" data-id="${esc(x.especie)}">
+    ${d.especies.length ? `<section><h3>Por espécie</h3><div class="rk-especies">${d.especies.slice().sort((a, b) => nomeEspecie(a.especie).localeCompare(nomeEspecie(b.especie), "pt-BR")).map(x => `<button class="ficha-l com-extra ${MED_N[x.medalha] || ""}" data-f="rkAbrir" data-id="${esc(x.especie)}">
       ${silCel(x.especie)}<div class="fl-txt"><b>${esc(nomeEspecie(x.especie))}</b><small><span class="fl-dono">${esc(x.apelido)}</span> · ${esc(nomeMapa(x.reserva))}</small></div>
-      <div class="fl-num"><strong>${num1(x.pontos)} <small>pts</small></strong>${medSelo(MED_N[x.medalha])}</div></button>`).join("")}</div></section></div></div>`;
+      <div class="fl-num"><strong>${num1(x.pontos)} <small>pts</small></strong>${medSelo(MED_N[x.medalha])}</div></button>`).join("")}</div></section>` : `<section><p><button class="btn" data-f="ir" data-id="leitor">Baixar o leitor e entrar</button></p></section>`}</div></div>`;
 }
 async function renderEspecie() {
   const el = $("p-ranking"), tag = rkEsp, r = rkRes, e = BASE.especies[tag] || {};
