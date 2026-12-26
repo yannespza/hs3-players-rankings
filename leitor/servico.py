@@ -12,6 +12,7 @@ import manejo
 import telas
 
 VERSAO = "1.0.0"
+ESPERA_S = 600
 try:
     from versao import VERSAO                       # gravado na hora de montar o instalador
 except ImportError:
@@ -47,7 +48,7 @@ class Servico:
         self.api = api or envio.Api(versao=VERSAO)
         self.api.token = self.conta.get("token")
         self.base = telas.carregar_base()
-        self.lidos, self.situacao, self.trava = {}, "Procurando o save do jogo…", threading.Lock()
+        self.lidos, self.situacao, self.trava, self.espera = {}, "Procurando o save do jogo…", threading.Lock(), 0
 
     def _p(self, n):
         return os.path.join(self.pasta, n)
@@ -62,7 +63,7 @@ class Servico:
 
     def _guardar_conta(self, c):
         with self.trava:
-            self.conta, self.estado, self.lidos = c, {}, {}
+            self.conta, self.estado, self.lidos, self.espera = c, {}, {}, 0
             self.api.token = c["token"]
             gravar_json(self._p("conta.json"), c)
             gravar_json(self._p("enviado.json"), {})
@@ -85,6 +86,8 @@ class Servico:
         if not self.conta.get("token") or self.cfg.get("pausado"):
             self.situacao = "Pausado" if self.cfg.get("pausado") else "Falta entrar no ranking"
             return
+        if time.time() < self.espera:
+            return
         with self.trava:
             lista = abates.achar_saves(self.saves)
             if not lista:
@@ -101,8 +104,8 @@ class Servico:
                     return
                 except envio.Recusado as e:
                     self.situacao = "A conta foi trocada de PC: entre de novo com o código de recuperação" if e.status == 401 else str(e)
-                    if e.status != 429:
-                        self.lidos[p] = mt           # o site não aceitou: só tenta de novo quando o save mudar
+                    if e.status != 429 and e.status < 500:
+                        self.espera = time.time() + ESPERA_S      # o site não aceitou: insistir na hora não resolve
                     return
                 except OSError:
                     continue                          # o jogo está gravando: fica para a próxima volta

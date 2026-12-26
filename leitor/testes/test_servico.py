@@ -95,6 +95,17 @@ class Inteiro(unittest.TestCase):
             self.assertEqual(len(api.pedidos), n)
             self.assertEqual(sorted(os.listdir(saves)), ["saveslot_0.sav"])
             self.assertEqual(os.path.getmtime(alvo), 1)
+            # recusa do site: espera antes de insistir; falha do servidor: tenta já na volta seguinte
+            for status, tentativas in ((400, 1), (500, 2)):
+                s.lidos, s.espera, vezes = {}, 0, []
+
+                def recusa(*a, **k):
+                    vezes.append(1)
+                    raise envio.Recusado(status, "não")
+                s.estado, api.pedir = {}, recusa
+                s.volta()
+                s.volta()
+                self.assertEqual(len(vezes), tentativas, status)
             m = [x for x in os.listdir(dados) if x.startswith("manejo_")]
             self.assertEqual(len(m), 1)
             reg = servico.ler_json(os.path.join(dados, m[0]), {})

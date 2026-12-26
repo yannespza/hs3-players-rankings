@@ -22,7 +22,7 @@ CHAVE_INICIO = r"Software\Microsoft\Windows\CurrentVersion\Run"
 O_QUE_LE = """O leitor abre o arquivo do save só para leitura. Não muda o save, não instala nada no jogo e não mexe no jogo aberto."""
 O_QUE_VAI = """Fica à vista de todos no ranking: o seu apelido e os seus melhores abates (espécie, reserva, sexo, pontos, medalha, peso, arma, distância, tiros e data).
 
-Só você vê: a lista completa dos seus abates, com a ficha de cada um.
+Só você vê: a lista completa dos seus abates com a ficha, o manejo, o mapa e o jornal da sua reserva.
 
 Nunca sai do seu PC: o arquivo do save, o seu nome e número da Steam."""
 
