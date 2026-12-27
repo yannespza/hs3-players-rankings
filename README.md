@@ -9,6 +9,18 @@ Ranking dos melhores abates, desafios, manejo e mapa do Hunting Simulator 3, lid
 
 Abre o arquivo do save só para leitura, calcula os abates no seu PC e envia o resultado. Não escreve na pasta do jogo, não abre o processo do jogo e não envia o arquivo do save, o nome nem o número da Steam.
 
+## Instalar
+
+1. Baixe o [instalador](https://github.com/yannespza/hs3-players-rankings/releases/latest/download/HS3PlayersRankings-Setup.exe) (Windows 10 ou 11, com o jogo de PC e um save).
+2. Abra o arquivo. Se o Windows avisar que não conhece o programa, clique em "Mais informações" e em "Executar assim mesmo". Ele não tem assinatura paga.
+3. No leitor, escolha um apelido, marque a caixa e clique em "Entrar no ranking". Deixe o leitor aberto enquanto joga.
+
+O instalador põe só o leitor na sua pasta de usuário. Nada é instalado no jogo.
+
+## No celular
+
+O ranking abre direto no navegador do celular. Para ver as suas telas, clique em "Conectar o celular" no leitor, toque em "Entrar" no site e digite o código.
+
 ## Pastas
 
 | Pasta | O que tem |

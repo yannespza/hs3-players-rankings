@@ -104,17 +104,35 @@ function desenharTela() {
   rolo().scrollTop = y;
 }
 function renderLeitor() {
-  $("p-leitor").innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>O leitor</h2><p>Um programa pequeno para Windows que lê o seu save e envia os abates. Sem mod.</p></header>
-    <div class="leitor"><section class="cac-bloco"><h3>Baixar</h3>
+  const ficha = conta ? ` <br>A sua está <b>${conta.ficha_publica ? "aberta" : "fechada"}</b>. <button class="btn-papel" data-f="fichaPublica" data-valor="${conta.ficha_publica ? 0 : 1}">${conta.ficha_publica ? "Fechar para os outros" : "Abrir para todos"}</button>` : "";
+  $("p-leitor").innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>O leitor</h2><p>Um programa pequeno para Windows que lê o seu save e envia os abates. Fica instalado no seu PC, mas só lê: não é mod e não muda nada no jogo.</p></header>
+    <div class="leitor"><section class="cac-bloco"><h3>Instalar no PC</h3>
       <a class="btn" href="https://github.com/yannespza/hs3-players-rankings/releases/latest/download/HS3PlayersRankings-Setup.exe">Baixar para Windows</a>
-      <ol><li>Abra o arquivo baixado. O Windows pode avisar que não conhece o programa, porque ele não tem assinatura paga: toque em "Mais informações" e em "Executar assim mesmo".</li>
-      <li>Escolha o seu apelido e entre no ranking.</li><li>Deixe o leitor aberto. O jogo salva a cada poucos minutos, e o abate novo aparece aqui.</li></ol></section>
-    <section class="cac-bloco"><h3>O que ele faz e o que não faz</h3><ul><li>Abre o arquivo do save só para leitura, com o jogo aberto ou fechado.</li><li>Não instala nada no jogo, não muda o save e não mexe na memória do jogo.</li>
-      <li>Nenhum programa de fora pode prometer risco zero, mas ler um arquivo é bem diferente de usar um mod.</li><li>O código é aberto: <a href="https://github.com/yannespza/hs3-players-rankings" rel="noopener">veja no GitHub</a>.</li></ul></section>
+      <p class="item-sub">Windows 10 ou 11, com o Hunting Simulator 3 de PC e pelo menos um save.</p>
+      <ol><li>Abra o arquivo baixado. O Windows pode avisar que não conhece o programa, porque ele não tem assinatura paga: clique em "Mais informações" e em "Executar assim mesmo".</li>
+      <li>Avance até o fim. Ele não pede senha de administrador.</li>
+      <li>O leitor abre sozinho. Escolha o seu apelido, marque a caixa e clique em "Entrar no ranking".</li>
+      <li>Em menos de um minuto aparece "abates no ranking". Clique em "Abrir meu painel" para ver as suas telas.</li>
+      <li>Deixe o leitor aberto enquanto joga. Ele fica perto do relógio do Windows. O jogo salva a cada poucos minutos, e o abate novo aparece aqui logo depois.</li></ol></section>
+    <section class="cac-bloco"><h3>Instala no PC, mas só lê o save</h3><ul>
+      <li><b>Onde ele fica:</b> na sua pasta de usuário do Windows, fora da pasta do jogo. Nenhum arquivo dele vai para o jogo.</li>
+      <li><b>O que ele abre:</b> só o arquivo do save, e só para leitura. Funciona com o jogo aberto ou fechado.</li>
+      <li><b>O que ele não faz:</b> não grava no save, não instala mod, não mexe na memória do jogo e não envia o arquivo do save.</li>
+      <li><b>O que ele grava:</b> só os dados dele mesmo (a sua conta e o que já foi enviado), na pasta dele.</li>
+      <li>Nenhum programa de fora pode prometer risco zero, mas ler um arquivo é bem diferente de usar um mod.</li>
+      <li>O código é aberto: <a href="https://github.com/yannespza/hs3-players-rankings" rel="noopener">veja no GitHub</a>.</li></ul></section>
+    <section class="cac-bloco"><h3>Abrir no celular</h3><ol>
+      <li>O ranking e os desafios abrem direto, sem conta: é só entrar neste site pelo navegador do celular.</li>
+      <li>Para ver as suas telas (Caçadas e Reserva), clique em "Conectar o celular" no leitor do PC. Aparece um código.</li>
+      <li>No celular, toque em "Entrar", no alto deste site, e digite o código. Ele vale 10 minutos e serve uma vez.</li>
+      <li>O celular fica conectado por 90 dias. Para deixar à mão, use "Adicionar à tela inicial" no menu do navegador.</li></ol>
+      <p class="item-sub">O celular mostra o que o leitor enviou por último. Abate novo só chega com o leitor aberto no PC.</p></section>
     <section class="cac-bloco"><h3>O que fica à vista</h3><ul><li><b>Todos veem:</b> o seu apelido, os desafios que você cria e, no ranking e nos desafios, o abate (espécie, reserva, sexo, pontos, medalha, peso, arma, distância, tiros, órgão e data).</li>
-      <li><b>Todos veem, se você deixar:</b> a ficha completa do seu melhor abate de cada espécie, com cada tiro, o vento, o horário do jogo e a nota da caçada. O lugar no mapa nunca aparece.${conta ? ` <br>A sua está <b>${conta.ficha_publica ? "aberta" : "fechada"}</b>. <button class="btn-papel" data-f="fichaPublica" data-valor="${conta.ficha_publica ? 0 : 1}">${conta.ficha_publica ? "Fechar para os outros" : "Abrir para todos"}</button>` : ""}</li>
-      <li><b>Só você vê:</b> a lista completa dos seus abates, o Manejo, o Mapa com a posição dos abates, o Jornal e a Linha do tempo.</li><li><b>Nunca sai do seu PC:</b> o arquivo do save, o seu nome e número da Steam.</li>
-      <li>"Sair do ranking", no leitor, apaga tudo.</li></ul></section>
+      <li><b>Todos veem, se você deixar:</b> a ficha completa do seu melhor abate de cada espécie, com cada tiro, o vento, o horário do jogo e a nota da caçada. O lugar no mapa nunca aparece.${ficha}</li>
+      <li><b>Só você vê:</b> a lista completa dos seus abates, o Manejo, o Mapa com a posição dos abates, o Jornal e a Linha do tempo.</li><li><b>Nunca sai do seu PC:</b> o arquivo do save, o seu nome e número da Steam.</li></ul></section>
+    <section class="cac-bloco"><h3>Sair ou desinstalar</h3><ul><li><b>Sair do ranking:</b> no leitor, "Sair do ranking e apagar meus dados" apaga a conta e tudo o que foi enviado. O save não muda.</li>
+      <li><b>Desinstalar:</b> nas Configurações do Windows, em Aplicativos, procure "HS3 Player's Rankings". Saia do ranking antes, se quiser apagar os dados do site.</li>
+      <li><b>Trocar de PC:</b> guarde o código de recuperação que o leitor mostra. Com ele a conta volta no PC novo.</li></ul></section>
     <section class="cac-bloco"><h3>PlayStation e Xbox</h3><p>Os consoles não deixam ler o save. O envio por foto da tela fica para mais adiante.</p></section></div></div>`;
 }
 

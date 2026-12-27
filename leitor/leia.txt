@@ -1,0 +1,16 @@
+﻿HS3 Player's Rankings: leitor do save
+
+O que este instalador faz
+- Põe só o leitor no seu PC, na sua pasta de usuário. Não pede senha de administrador.
+- Não instala nada no Hunting Simulator 3 e não copia nenhum arquivo para a pasta do jogo.
+
+O que o leitor faz
+- Abre o arquivo do save só para leitura, com o jogo aberto ou fechado.
+- Calcula os seus abates no seu PC e envia o resultado para o site do ranking.
+
+O que o leitor não faz
+- Não grava no save e não muda nada no jogo.
+- Não é mod e não mexe na memória do jogo.
+- Não envia o arquivo do save, o seu nome nem o seu número da Steam.
+
+Para tirar do PC: Configurações do Windows, Aplicativos, HS3 Player's Rankings.

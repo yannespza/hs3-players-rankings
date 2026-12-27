@@ -19,7 +19,7 @@ REPO = "yannespza/hs3-players-rankings"
 FUNDO, PAPEL, TINTA, FRACO, BOTAO = "#2c1b11", "#efe2c4", "#33210f", "#6b5434", "#8c4a1f"
 CHAVE_INICIO = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
-O_QUE_LE = """O leitor abre o arquivo do save só para leitura. Não muda o save, não instala nada no jogo e não mexe no jogo aberto."""
+O_QUE_LE = """Este programa fica instalado no seu PC, fora da pasta do jogo. Ele só abre o arquivo do save para ler: não muda o save, não instala nada no jogo e não mexe no jogo aberto."""
 O_QUE_VAI = """Fica à vista de todos no ranking: o seu apelido e o seu melhor abate de cada espécie, com a ficha completa (pontos, medalha, peso, arma, cada tiro, distância, órgãos, vento, horário do jogo e data). Você pode fechar a ficha no site.
 
 Só você vê: a lista completa dos seus abates, o lugar deles no mapa, o manejo e o jornal da sua reserva.
@@ -74,8 +74,8 @@ def versao_nova():
 
 
 class Janela:
-    def __init__(self, quieto=False):
-        self.s, self.fila, self.icone, self.fim = servico.Servico(), queue.Queue(), None, threading.Event()
+    def __init__(self, quieto=False, servico_=None, so_janela=False):
+        self.s, self.fila, self.icone, self.fim = servico_ or servico.Servico(), queue.Queue(), None, threading.Event()
         self.acorda = threading.Event()
         self.r = tk.Tk()
         self.r.title(NOME)
@@ -92,6 +92,8 @@ class Janela:
         self.corpo.pack(fill="both", expand=True, padx=16, pady=(0, 16))
         self.nova = None
         self.desenhar()
+        if so_janela:                      # os testes só medem a janela: sem ícone, sem leitura e sem rede
+            return
         self.bandeja()
         threading.Thread(target=self.trabalho, daemon=True).start()
         threading.Thread(target=self.ver_versao, daemon=True).start()
@@ -118,6 +120,13 @@ class Janela:
             w.destroy()
         self.sit = None
         (self.tela_conta if self.s.conta.get("token") else self.tela_entrada)()
+        self.ajustar()
+
+    def ajustar(self):
+        """A janela cresce até caber tudo: nenhum botão fica cortado embaixo."""
+        self.r.update_idletasks()
+        h = min(max(560, self.r.winfo_reqheight()), self.r.winfo_screenheight() - 80)
+        self.r.geometry(f"460x{h}")
 
     def tela_entrada(self):
         self.texto("O que ele lê", 11, negrito=True)
@@ -200,8 +209,8 @@ class Janela:
 
     def celular(self):
         def mostrar(c):
-            messagebox.showinfo("Conectar o celular", f"No celular, abra:\n{envio.SITE.replace('https://', '')}\n\nToque em Entrar e digite:\n\n{c}\n\n"
-                                "O código vale 10 minutos e serve uma vez.", parent=self.r)
+            messagebox.showinfo("Conectar o celular", f"No celular, abra no navegador:\n{envio.SITE.replace('https://', '')}\n\nToque em Entrar, no alto, e digite:\n\n{c}\n\n"
+                                "O código vale 10 minutos e serve uma vez. O celular fica conectado por 90 dias.", parent=self.r)
         self.fazer(self.s.codigo, mostrar)
 
     def pausar(self):
