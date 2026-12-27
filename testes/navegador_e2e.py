@@ -111,6 +111,29 @@ with sync_playwright() as p:
         g.wait_for_selector(".rk-nome:has-text('Teste pc')")      # o save é o mesmo: os abates ficam com quem enviou primeiro
         assert g.locator(".rk-nome:has-text('Teste cel')").count() == 0
         foto(g, tam + "_8_ranking")
+        # classes: cada cartão troca a tabela, e a escolha fica guardada
+        for k in ("medios", "pequenos", "aves", "geral", "grandes"):
+            g.click(f".cl-cartao[data-id={k}]")
+            g.wait_for_selector(f".cl-cartao.ativo[data-id={k}]")
+        # competição do mês e os três idiomas
+        g.click("#abas [data-id=competicoes]")
+        g.wait_for_selector("text=Quatro pódios")
+        assert sobra(g) == 0, "competição passa da tela"
+        foto(g, tam + "_9_competicao")
+        for idi, texto in (("es", "Cuatro podios"), ("en", "Four podiums"), ("pt", "Quatro pódios")):
+            g.click(".btn-idioma")
+            g.click(f".idi-item[data-id={idi}]")
+            g.wait_for_selector("text=" + texto)              # recarrega e volta para a mesma aba
+            assert g.evaluate("document.documentElement.lang.slice(0, 2)") == idi
+            foto(g, tam + "_10_" + idi)
+        c.close()
+    # sem escolha guardada vale o idioma do navegador; o link com ?lang= manda
+    for loc, url, espera in (("en-GB", "/", "Hunters' ranking"), ("es-MX", "/", "Ranking de cazadores"), ("de-DE", "/", "Hunters' ranking"), ("pt-BR", "/?lang=es", "Ranking de cazadores")):
+        c = b.new_context(locale=loc)
+        g = c.new_page()
+        g.goto(SITE + url)
+        g.wait_for_selector("text=" + espera)
+        assert "lang=" not in g.url
         c.close()
     b.close()
 print("erros do navegador:", erros)

@@ -19,10 +19,10 @@ function silhueta(grupo, especie) {
   return a ? `<i class="sil-img" style="--sil:url('/jogo/sil_${a}')"></i>` : "";
 }
 const silCel = (tag, grupo, cls = "") => `<span class="sil-cel ${cls}">${silhueta(grupo || "outro", tag)}</span>`;
-const MED_NOMES = { bronze: "Bronze", prata: "Prata", ouro: "Ouro", platina: "Platina" };
+const MED_NOMES = { bronze: T`Bronze`, prata: T`Prata`, ouro: T`Ouro`, platina: T`Platina` };
 const MED_N = { 1: "bronze", 2: "prata", 3: "ouro", 4: "platina" };
 const medSelo = m => MED_NOMES[m] ? `<span class="med-selo ${m}">${MED_NOMES[m]}</span>` : "";
-const SELO_RARA = `<span class="selo-rara" title="Pelagem rara">rara</span>`;
-const nomeEspecie = tag => (BASE.especies[tag] || {}).nome || String(tag || "").split(".").pop();
+const SELO_RARA = `<span class="selo-rara" title="${T`Pelagem rara`}">${T`rara`}</span>`;
+const nomeEspecie = tag => trEsp((BASE.especies[tag] || {}).nome) || String(tag || "").split(".").pop();
 const nomeArma = id => (BASE.itens[id] || {}).nome || String(id || "").replace(/^ID_|_C$/g, "").replaceAll("_", " ");
-const ORGAOS_N = { Heart: "coração", Lungs: "pulmão", Artery: "artéria", Brain: "cérebro", Spine: "coluna", Liver: "fígado", Stomach: "estômago", Guts: "vísceras", Neck: "pescoço", Skull: "crânio" };
+const ORGAOS_N = { Heart: T`coração`, Lungs: T`pulmão`, Artery: T`artéria`, Brain: T`cérebro`, Spine: T`coluna`, Liver: T`fígado`, Stomach: T`estômago`, Guts: T`vísceras`, Neck: T`pescoço`, Skull: T`crânio` };

@@ -121,3 +121,72 @@ button.ficha-l:hover { background: var(--papel-3); }
 .conta-jan .btn { justify-self: start; }
 .conta-codigo { margin: 4px 0; padding: 12px; text-align: center; font: 700 clamp(18px, 5.5vw, 26px) ui-monospace, Consolas, monospace; letter-spacing: 2px; background: rgba(0, 0, 0, .07);
   border: 2px dashed var(--linha-2); border-radius: 6px; user-select: all; }
+/* Classes de caça: cartões de escolha, com quem lidera cada uma */
+.cl-grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+.cl-cartao { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; font: inherit; color: var(--nevoa); text-align: left; cursor: pointer; background: var(--papel-2); border: 2px solid var(--linha-2); border-radius: 6px; }
+.cl-cartao:hover { background: var(--papel-3); }
+.cl-cartao.ativo { border-color: var(--ferrugem); box-shadow: inset 0 -4px 0 var(--ferrugem); }
+.cl-cartao .sil-cel { color: inherit; }
+.cl-todas { font: 400 24px/1 var(--oeste); }
+.cl-txt { min-width: 0; display: grid; }
+.cl-txt b { font: 700 16px/1.2 var(--cond); overflow-wrap: anywhere; }
+.cl-txt small { font-size: 12.5px; line-height: 1.35; color: var(--liquen); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-txt em { display: block; font-style: normal; font-weight: 700; }
+/* Competição do mês */
+.cp-teste { display: inline-block; vertical-align: middle; padding: 3px 8px; font: 700 12px/1.2 var(--cond); border: 2px solid var(--ferrugem); border-radius: 4px; color: var(--ferrugem); }
+.cp-animal { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.cp-animal em, .cp-conta span { font-style: normal; font-weight: 700; color: var(--ferrugem); }
+.cp-lista, .cp-abates, .cp-por, .cp-prox, .cp-camp ul { list-style: none; margin: 0; padding: 0; }
+.cp-lista { display: grid; gap: 6px; }
+.cp-linha { background: var(--papel-2); border: 1px solid var(--linha-2); border-radius: 6px; }
+.cp-linha summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.cp-linha summary::-webkit-details-marker { display: none; }
+.cp-linha summary b { overflow-wrap: anywhere; }
+.cp-linha summary::after { content: "▾"; color: var(--liquen); }
+.cp-linha details[open] summary::after { content: "▴"; }
+.cp-linha summary strong { margin-left: auto; font: 400 22px/1 var(--oeste); }
+.cp-pos { flex: 0 0 26px; font: 400 20px/1 var(--oeste); color: var(--liquen); }
+.cp-linha.p1 .cp-pos { color: var(--ferrugem); }
+.cp-linha.placar-eu { border-color: var(--ferrugem); }
+.cp-abates { padding: 0 14px 10px; }
+.cp-abate { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px dashed var(--linha-2); }
+.cp-abate > div { min-width: 0; flex: 1; }
+.cp-abate small { display: block; line-height: 1.45; color: var(--liquen); }
+.cp-abate strong { font: 700 17px var(--cond); }
+.cp-conta span { margin-left: 6px; white-space: nowrap; }
+.cp-por { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px 14px; padding: 0 14px 12px; }
+.cp-por li { display: grid; } .cp-por span { font-size: 12.5px; color: var(--liquen); }
+.cp-regras ol { margin: 0; padding-left: 22px; display: grid; gap: 8px 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.cp-prox { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.cp-prox li { display: flex; gap: 10px; align-items: center; } .cp-prox small { display: block; color: var(--liquen); }
+.cp-camp li { display: flex; gap: 10px; padding: 5px 0; border-top: 1px dashed var(--linha-2); } .cp-camp span { flex: 0 0 130px; } .cp-camp em { margin-left: auto; font-style: normal; }
+/* Idioma */
+.btn-idioma { display: inline-flex; align-items: center; gap: 6px; }
+.btn-idioma svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.idi-lista { display: grid; gap: 8px; }
+.idi-item { font: 700 17px var(--cond); color: var(--nevoa); text-align: left; padding: 13px 16px; cursor: pointer; background: var(--papel-2); border: 2px solid var(--linha-2); border-radius: 6px; }
+.idi-item:hover { background: var(--papel-3); }
+.idi-item.ativo { border-color: var(--ferrugem); }
+.so-cel-bl { display: none; margin: 14px 0 0; }
+@media (max-width: 820px) {
+  .cl-grade { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cl-cartao { padding: 8px 10px; } .cl-cartao:last-child { grid-column: 1 / -1; }
+  .cl-cartao .sil-cel { width: 32px; flex-basis: 32px; }
+  .so-cel-bl { display: block; }
+  .trilho .trilho-config { display: none; }     /* no celular as cores ficam dentro da janela do idioma: a barra já tem 6 abas */
+  .cp-abate .sil-cel { display: none; }
+}
+/* a barra cabe os nomes mais compridos dos 3 idiomas (Competições, Competición, Challenges) */
+#abas [data-id] { letter-spacing: .3px; padding-left: 0; padding-right: 0; }
+#abas [data-id=competicoes] span, #abas [data-id=desafios] span { font-size: 11px; letter-spacing: 0; }
+#abas [data-id=competicoes] span { font-size: 10px; }
+@media (max-width: 820px) { #abas [data-id] { flex: 1 1 auto !important; letter-spacing: 0; } #abas [data-id] span { font-size: 11px !important; overflow: visible; } }
+.pt-resumo { overflow-x: auto; }
+/* celular: o nome do site encolhe antes de empurrar os botões para fora */
+@media (max-width: 820px) {
+  .topo .local { min-width: 0; flex: 0 1 auto; } .topo-acoes { flex: none; gap: 5px; }
+  .topo .marca-app h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-org .topo .marca-app h1:first-child { font-size: clamp(13px, 4vw, 17px) !important; letter-spacing: 0 !important; }
+  .v-caderno .topo #nome-reserva { letter-spacing: 0 !important; font-size: 11px !important; justify-self: start; }
+  .v-org .topo-acoes .btn { padding: 4px 8px; letter-spacing: .2px !important; }
+}

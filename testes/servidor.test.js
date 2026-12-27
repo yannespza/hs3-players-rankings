@@ -6,6 +6,8 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { atender, conferir, medalha } from "../lib/rotas.js";
 import { banco, q } from "../lib/banco.js";
 import { daSemana, lerPedido, segunda } from "../lib/desafios.js";
+import { CLASSE, CLASSES } from "../lib/classes.js";
+import { campeoes, destaques, edicoes, inicioDo, mesDe, somarMes } from "../lib/competicao.js";
 
 const CAR = "2026.10.31-09.14.49", ELK = "Animals.Types.Elk";
 let ipN = 0;
@@ -303,4 +305,67 @@ test("sessão: renova a cada visita e guarda no máximo 10 aparelhos", async () 
   for (let i = 0; i < 11; i++) assert.equal((await pedir("POST", "voltar", { corpo: { codigo: c.recuperacao }, ip: "casa" + (i % 3) })).s, 200);
   const [{ n }] = await q("select count(*)::int as n from pr_sessoes s join pr_jogadores j on j.id = s.jogador where j.apelido = 'Aparelhos'");
   assert.equal(n, 10);
+});
+
+test("classes: toda espécie tem uma, pelo porte", () => {
+  const de = n => CLASSE["Animals.Types." + n];
+  assert.ok(Object.values(CLASSE).every(c => CLASSES.includes(c)));
+  assert.deepEqual(["Elk", "Bear.Black", "Deer.DesertMule", "Antelope.Nilgai"].map(de), Array(4).fill("grandes"));
+  assert.deepEqual(["Deer.WhiteTail.Texas", "Pig.Feral", "Pronghorn.American", "Feline.Cougar", "Wolf.Gray", "Peccary.Collared"].map(de), Array(6).fill("medios"));
+  assert.deepEqual(["Rabbit.CottonTail.Texas", "Hare.JackRabbit", "PrairieDog.BlackTail", "Fox.Red", "Canine.Coyote.Plains", "Feline.Bobcat.Texas"].map(de), Array(6).fill("pequenos"));
+  assert.deepEqual(["Bird.Quail", "Bird.Turkey.RioGrande", "Bird.Goose.Canada"].map(de), Array(3).fill("aves"));
+});
+
+test("ranking por classe: cada um só com o que caçou nela, e a soma é o geral", async () => {
+  const a = await entrar("Classe A"), T = "Animals.Types.";
+  await mandar(a.token, [abate(901, 470), abate(902, 95, { especie: T + "Bird.Quail" }), abate(903, 60, { especie: T + "Rabbit.CottonTail.Texas", reserva: "Texas_a" })], "2026.11.20-00.00.00");
+  const { d } = await pedir("GET", "ranking"), eu = l => l.find(x => x.apelido === "Classe A");
+  assert.deepEqual(CLASSES.map(c => eu(d.classes[c])?.pontos), [8, undefined, 2, 8]);
+  assert.equal(eu(d.geral).pontos, 18);
+  assert.equal(eu(d.geral).especies, 3);
+  assert.ok(d.especies.every(x => CLASSES.includes(x.classe)));
+});
+
+test("competição: nota pela tabela, bônus, 3 espécies por classe e o que não vale fica de fora", async () => {
+  const agora = Date.now(), mes = mesDe(agora), quando = new Date(Math.max(inicioDo(mes), agora - 60_000)).toISOString();
+  const ini = await entrar("Copa A"), b = await entrar("Copa B"), dest = destaques(mes), T = "Animals.Types.";
+  const seco = { feito_em: quando, tiros: 2, orgaos: ["Flesh"] }, extra = e => Object.values(dest).flat().includes(e) ? 10 : 0;
+  const aves = ["Bird.Quail", "Bird.Pheasant", "Bird.Chukar", "Bird.Dove.Mourning"].map(x => T + x);
+  await mandar(ini.token, [
+    abate(1, 90, { ...seco, especie: aves[0] }), abate(2, 60, { ...seco, especie: aves[0] }),          // a mesma espécie não soma duas vezes
+    abate(3, 80, { ...seco, especie: aves[1] }), abate(4, 70, { ...seco, especie: aves[2] }), abate(5, 1, { ...seco, especie: aves[3] }),
+    abate(6, 464, { ...seco }),                                                                       // uapiti no começo da platina: nota 90
+    abate(7, 100, { ...seco, especie: T + "Fox.Red", licenca: false }), abate(8, 100, { ...seco, especie: T + "Fox.Red", calibre_ok: false }),
+    abate(9, 100, { ...seco, especie: T + "Fox.Red", feito_em: new Date(Math.max(inicioDo(mes) - 60_000, Date.parse("2026-10-02"))).toISOString() }),
+  ], "2026.12.01-00.00.00");
+  await mandar(b.token, [abate(1, 90, { ...seco, especie: aves[0], tiros: 1, orgaos: ["Heart"] })], "2026.12.02-00.00.00");
+  const { s, d } = await pedir("GET", "competicao?mes=" + mes), eu = (l, n) => l.find(x => x.apelido === n);
+  assert.equal(s, 200);
+  assert.equal(d.situacao, "aberta");
+  const a = eu(d.classes.aves, "Copa A");
+  assert.equal(a.abates.length, 3);
+  assert.equal(new Set(a.abates.map(x => x.especie)).size, 3);
+  const notas = aves.slice(0, 3).map((e, i) => [90, 80, 70][i] + extra(e)), quarta = 1 + extra(aves[3]);
+  assert.equal(a.total, [...notas, quarta].sort((x, y) => y - x).slice(0, 3).reduce((x, y) => x + y));
+  assert.equal(eu(d.classes.grandes, "Copa A").abates[0].nota, 90);
+  assert.equal(eu(d.classes.pequenos, "Copa A"), undefined);
+  assert.equal(eu(d.classes.aves, "Copa B").total, 90 + 5 + 5 + extra(aves[0]));
+  assert.equal(eu(d.geral, "Copa A").total, a.total + eu(d.classes.grandes, "Copa A").total);
+  assert.doesNotMatch(JSON.stringify(d), /identificador|carreira|jogador/);
+  assert.equal((await pedir("GET", "competicao?mes=2020-01")).s, 404);
+  assert.equal((await pedir("GET", "competicao?mes=x")).s, 400);
+  assert.equal((await pedir("GET", "campeoes")).s, 200);
+});
+
+test("competição: o mês é o de Brasília, e o animal do mês passa por todos antes de repetir", async () => {
+  assert.equal(mesDe(Date.parse("2027-02-01T02:59:00Z")), "2027-01");
+  assert.equal(mesDe(Date.parse("2027-02-01T03:00:00Z")), "2027-02");
+  assert.equal(somarMes("2026-12", 1), "2027-01");
+  assert.deepEqual(edicoes(Date.parse("2027-02-10T00:00:00Z")), ["2027-02", "2027-01", "2026-12"]);
+  for (const c of CLASSES) {
+    const v = Array.from({ length: 6 }, (_, i) => destaques(somarMes("2027-01", i))[c][0]);
+    assert.equal(new Set(v).size, 6, c);
+  }
+  const l = await campeoes(Date.parse("2027-02-03T04:00:00Z"));   // janeiro fechou há mais de 48 h; dezembro foi teste
+  assert.deepEqual(l.map(x => x.mes), ["2027-01"]);
 });

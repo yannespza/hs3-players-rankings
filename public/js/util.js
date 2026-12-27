@@ -1,23 +1,28 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => (n === null || n === undefined) ? "–" : Number(n).toLocaleString("pt-BR");
+const fmt = (n) => (n === null || n === undefined) ? "–" : Number(n).toLocaleString(LOC);
 // 19/12 22h59 (usuário: "A idade também está em dias e não anos"): a idade do bicho vem em dias de vida (365 = 1 ano;
 // na virada do ano dos bichos todos ganham 365). Mostra em anos e meses.
 function idadeAnos(dias) {
   if (dias == null || isNaN(dias)) return "";
-  if (dias < 30) return `${Math.round(dias)} ${Math.round(dias) === 1 ? "dia" : "dias"}`;
-  if (dias < 365) { const m = Math.max(1, Math.round(dias / 30.4)); return m >= 12 ? "1 ano" : `${m} ${m === 1 ? "mês" : "meses"}`; }
+  const nDias = n => n === 1 ? T`1 dia` : T`${n} dias`, nMeses = n => n === 1 ? T`1 mês` : T`${n} meses`, nAnos = n => n === 1 ? T`1 ano` : T`${n} anos`;
+  if (dias < 30) return nDias(Math.round(dias));
+  if (dias < 365) { const m = Math.max(1, Math.round(dias / 30.4)); return m >= 12 ? nAnos(1) : nMeses(m); }
   let a = Math.floor(dias / 365), m = Math.round((dias % 365) / 30.4);
   if (m >= 12) { a += 1; m = 0; }
-  return `${a} ${a === 1 ? "ano" : "anos"}` + (m ? ` e ${m} ${m === 1 ? "mês" : "meses"}` : "");
+  return m ? T`${nAnos(a)} e ${nMeses(m)}` : nAnos(a);
 }
 const pct = (n) => (n === null || n === undefined) ? "–" : Math.round(n * 100) + "%";
-const metros = (n) => (n === null || n === undefined) ? "–" : (n >= 1000 ? (n / 1000).toFixed(2).replace(".", ",") + " km" : Math.round(n) + " m");
+const metros = (n) => (n === null || n === undefined) ? "–" : (n >= 1000 ? (n / 1000).toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " km" : Math.round(n) + " m");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const nomeMapa = m => { const t = (m || "").toLowerCase(); return t.includes("texas") ? "Texas" : t.includes("colorado") ? "Colorado" : t.includes("hub") || !m ? "Tutorial" : m; };
-const quando = ts => ts ? new Date(ts * 1000).toLocaleDateString("pt-BR") : "";
-const quandoIso = s => s ? new Date(s).toLocaleDateString("pt-BR") : "";
+// em inglês o mês vai por extenso: 12/11 é dezembro para uns e novembro para outros
+const DATA = idioma === "en" ? { day: "numeric", month: "short", year: "numeric" } : { day: "2-digit", month: "2-digit", year: "numeric" };
+const quandoIso = s => s ? new Date(s).toLocaleDateString(LOC, DATA) : "";
+const quando = ts => ts ? quandoIso(ts * 1000) : "";
+const quandoHora = s => new Date(s).toLocaleString(LOC, { day: "2-digit", month: idioma === "en" ? "short" : "2-digit", hour: "2-digit", minute: "2-digit" });
+const diaMes = s => new Date(s).toLocaleDateString(LOC, { day: "2-digit", month: idioma === "en" ? "short" : "2-digit" });
 
 // janela e aviso curto
 function moFecharModal() { document.querySelectorAll(".mo-modal").forEach(m => m.remove()); }
