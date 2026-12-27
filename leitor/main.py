@@ -42,23 +42,26 @@ def ja_aberto():
 
 
 def iniciar_com_windows(ligar=None):
-    """None = só pergunta como está."""
+    """None = só pergunta como está. A chave pode não existir num Windows novo: isso não é erro."""
     if os.name != "nt":
         return False
     import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHAVE_INICIO, 0, winreg.KEY_ALL_ACCESS) as k:
+    raiz, nome = winreg.HKEY_CURRENT_USER, "HS3PlayersRankings"
+    try:
         if ligar is True:
-            winreg.SetValueEx(k, "HS3PlayersRankings", 0, winreg.REG_SZ, f'"{sys.executable}" --quieto')
+            with winreg.CreateKeyEx(raiz, CHAVE_INICIO, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.SetValueEx(k, nome, 0, winreg.REG_SZ, f'"{sys.executable}" --quieto')
         elif ligar is False:
-            try:
-                winreg.DeleteValue(k, "HS3PlayersRankings")
-            except FileNotFoundError:
-                pass
-        try:
-            winreg.QueryValueEx(k, "HS3PlayersRankings")
+            with winreg.OpenKey(raiz, CHAVE_INICIO, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.DeleteValue(k, nome)
+    except OSError:
+        pass
+    try:
+        with winreg.OpenKey(raiz, CHAVE_INICIO, 0, winreg.KEY_READ) as k:
+            winreg.QueryValueEx(k, nome)
             return True
-        except FileNotFoundError:
-            return False
+    except OSError:
+        return False
 
 
 def versao_nova():

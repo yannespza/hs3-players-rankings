@@ -41,5 +41,15 @@ class Cabe(unittest.TestCase):
         self.cabe(self.janela(self.CONTA, nova="9.9.9", escala=1.25), "conta 125%")
 
 
+@unittest.skipUnless(main and os.name == "nt", "só no Windows")
+class AbrirComOWindows(unittest.TestCase):
+    def test_liga_desliga_e_nao_quebra_sem_a_chave(self):
+        antes = main.iniciar_com_windows()
+        self.addCleanup(main.iniciar_com_windows, antes)
+        self.assertIs(main.iniciar_com_windows(True), True)
+        self.assertIs(main.iniciar_com_windows(False), False)
+        self.assertIs(main.iniciar_com_windows(False), False)      # desligar duas vezes
+
+
 if __name__ == "__main__":
     unittest.main()
