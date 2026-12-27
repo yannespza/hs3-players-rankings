@@ -53,6 +53,7 @@ function ir(aba) {
   document.body.dataset.aba = aba;
   document.querySelectorAll("#abas [data-id]").forEach(b => { const s = b.dataset.id === aba; b.classList.toggle("ativo", s); s ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); });
   document.querySelectorAll(".painel-papel").forEach(p => p.classList.toggle("ativo", p.id === "p-" + aba));
+  if (innerWidth <= 820) rolo().scrollTop = 0;      // as abas dividem a mesma rolagem: cada uma abre do começo
   if (aba === "ranking") renderRanking();
   if (aba === "desafios") renderDesafios();
   if (aba === "competicoes") renderCompeticoes();
@@ -116,6 +117,16 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-f]");
   if (b && Object.hasOwn(ACOES, b.dataset.f)) ACOES[b.dataset.f](b.dataset);
 });
+// Rede de segurança: se o navegador disser que o menu de baixo passa do que se vê, ele sobe a diferença. Teclado aberto não conta.
+function subirMenu() {
+  const v = window.visualViewport, m = $("abas");
+  if (!v || !m || innerWidth > 820 || v.scale > 1.01 || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+  const sobra = innerHeight - v.height - v.offsetTop;
+  m.style.setProperty("--sobe", sobra > 4 && sobra < 140 ? Math.round(sobra) + "px" : "0px");
+}
+for (const ev of ["resize", "scroll"]) window.visualViewport?.addEventListener(ev, subirMenu);
+window.addEventListener("resize", subirMenu);
+subirMenu();
 let espera;
 const CAMPOS = { histEsp: v => { histFiltro.esp = v; histVer = 60; renderHistorico(); }, histRes: v => { histFiltro.res = v; histVer = 60; renderHistorico(); },
   histTxt: v => { histFiltro.txt = v; clearTimeout(espera); espera = setTimeout(renderHistorico, 250); }, trocarSave: v => { meuSave = v; histFicha = null; renderMeus(); },

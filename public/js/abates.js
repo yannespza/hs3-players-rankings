@@ -22,7 +22,8 @@ function pontuacaoResumoHtml() {
 const MED_NOME = { 1: T`Bronze`, 2: T`Prata`, 3: T`Ouro`, 4: T`Platina` };
 const MED_CLASSE = { 1: "bronze", 2: "prata", 3: "ouro", 4: "platina" };
 let histFicha = null, histFichaScroll = 0;
-const rolo = () => document.querySelector(".painel-papel.ativo") || document.scrollingElement;
+// no celular quem rola é a página; no computador, o quadro da aba
+const rolo = () => (innerWidth <= 820 ? null : document.querySelector(".painel-papel.ativo")) || document.scrollingElement;
 function abrirFichaAbate(id, ts) {
   histFichaScroll = rolo().scrollTop || 0;
   histFicha = { id, ts };

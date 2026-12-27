@@ -61,6 +61,6 @@ test("nada em português fora do T`…`", () => {
     for (const m of resto.matchAll(/>([^<>`{}=;"?]*\p{L}{3}[^<>`{}=;"?]*)</gu)) achados.push(`${f}: ${m[1].trim()}`);
     for (const m of resto.matchAll(/"([^"\n]*[áàâãéêíóôõúçÁÉÍÓÚÇ][^"\n]*)"/g)) achados.push(`${f}: "${m[1]}"`);
   }
-  const conhecidos = /l\.length$|pôr\(|"(Pulmão|Coração|Estômago|Fígado|Artéria|Cérebro|Vísceras|Português \(Brasil\)|um tiro só)"$|Player's Rankings|Hunting Simulator|saveslot|\bpts\b|^\S+: [\d\s&|).,(]*$/;
+  const conhecidos = /\(innerWidth$|&& sobra$|l\.length$|pôr\(|"(Pulmão|Coração|Estômago|Fígado|Artéria|Cérebro|Vísceras|Português \(Brasil\)|um tiro só)"$|Player's Rankings|Hunting Simulator|saveslot|\bpts\b|^\S+: [\d\s&|).,(]*$/;
   assert.deepEqual([...new Set(achados)].filter(a => !conhecidos.test(a)), []);
 });
