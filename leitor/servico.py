@@ -55,7 +55,7 @@ class Servico:
 
     # -------------------------------------------------------- conta
     def entrar(self, apelido):
-        self._guardar_conta(self.api.pedir("POST", "entrar", {"apelido": apelido, "aceite": 1}))
+        self._guardar_conta(self.api.pedir("POST", "entrar", {"apelido": apelido, "aceite": 2}))   # 2: leu que a ficha fica à vista
 
     def recuperar(self, codigo):
         c = self.api.pedir("POST", "recuperar", {"codigo": codigo})

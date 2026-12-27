@@ -111,7 +111,7 @@ function faArmasHtml(a, tiros, f) {
       ${u.mun || u.cal ? `<div class="fa-mun">${u.mun ? `<img class="fa-mun-img" src="${esc(u.mun)}" alt="" data-some>` : ""}${u.cal ? `<div><b>${esc(u.cal)}</b><small>munição</small></div>` : ""}</div>` : ""}
     </div>`).join("");
 }
-function faTiroHtml(t, i, fatal, maxDano, variasArmas) {
+function faTiroHtml(t, i, fatal, maxDano, variasArmas, publica) {
   const lin = (rot, v, sub) => v ? `<div><dt>${rot}</dt><dd>${v}${sub ? ` <small>${sub}</small>` : ""}</dd></div>` : "";
   const orgs = t.orgaos_dano || [];
   return `<article class="fa-tiro${fatal ? " fatal" : ""}">
@@ -125,7 +125,7 @@ function faTiroHtml(t, i, fatal, maxDano, variasArmas) {
       ${lin("A bala", t.atravessou == null ? "" : t.atravessou ? "atravessou" : "ficou dentro", [t.penetrou_cm ? `${Math.round(t.penetrou_cm)} cm no corpo` : "", t.energia_saida_j ? `saiu com ${fmt(t.energia_saida_j)} J` : ""].filter(Boolean).join(" · "))}
       ${lin("Bagos", t.bagos ? `${t.bagos} pegaram` : "")}
       ${lin("Chegou com", t.energia_j ? `${fmt(t.energia_j)} J` : "", t.velocidade_ms ? `a ${fmt(t.velocidade_ms)} m/s` : "")}
-      ${lin("Você", t.postura ? `${esc(t.postura)}${t.torre ? " na torre" : ""}${t.acima_m != null && Math.abs(t.acima_m) >= 1 ? `, ${num1(Math.abs(t.acima_m))} m ${t.acima_m > 0 ? "acima" : "abaixo"}` : ""}` : "")}
+      ${lin(publica ? "Caçador" : "Você", t.postura ? `${esc(t.postura)}${t.torre ? " na torre" : ""}${t.acima_m != null && Math.abs(t.acima_m) >= 1 ? `, ${num1(Math.abs(t.acima_m))} m ${t.acima_m > 0 ? "acima" : "abaixo"}` : ""}` : "")}
       ${lin("Vento", t.vento ? (t.vento === "sem vento" ? "sem vento" : `${num1(t.vento_kmh)} km/h ${esc(t.vento)}`) : "")}
     </dl>
   </article>`;
@@ -168,21 +168,23 @@ function fichaAbateHtml(a) {
   ].filter(Boolean).join("");
   return `<div class="fa">
   <div class="fa-topo">
-    <button class="btn-papel" data-f="fecharFichaAbate">‹ Histórico</button>
+    ${a.apelido ? `<button class="btn-papel" data-f="rkVoltar">‹ Voltar</button><button class="btn-papel" data-f="rkCacador" data-id="${esc(a.apelido)}">Abates de ${esc(a.apelido)}</button><button class="btn-papel" data-f="rkAbrir" data-id="${esc(a.especie)}">Ranking da espécie</button>${conta && conta.apelido === a.apelido ? "" : `<button class="btn-papel" data-f="denunciar" data-codigo="${esc(a.codigo)}" data-apelido="${esc(a.apelido)}">Denunciar</button>`}`
+      : `<button class="btn-papel" data-f="fecharFichaAbate">‹ Histórico</button>`}
   </div>
   <section class="fa-cab">
     <div class="fa-id">
       ${f.emblema ? `<img class="fa-emblema" src="${esc(f.emblema)}" alt="" data-some>` : silhueta(a.grupo || "outro", a.especie)}
       <div class="fa-id-txt">
-        <div class="fa-sobre">Ficha do abate${a.reserva ? ` · ${esc(nomeMapa(a.reserva))}` : ""}</div>
+        <div class="fa-sobre">Ficha do abate${a.apelido ? ` de <b>${esc(a.apelido)}</b>` : ""}${a.reserva ? ` · ${esc(nomeMapa(a.reserva))}` : ""}</div>
         <h2 class="fa-nome">${esc(a.especie_nome || a.grupo_nome || "Animal")}</h2>
         <div class="fa-resumo">${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.peso_kg ? num1(a.peso_kg) + " kg" : ""].filter(Boolean).map(esc).join(" · ")}</div>
-        <div class="fa-quando">${[a.dia_jogo != null ? `dia ${a.dia_jogo} do jogo` : "", horaJogo(a.hora_jogo), quando(a.ts), a.id ? `animal ${a.id}` : "", a.acao_nome ? a.acao_nome.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        <div class="fa-quando">${[quando(a.ts), a.id ? `animal ${a.id}` : "", a.acao_nome ? a.acao_nome.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ")}</div>
         ${chips ? `<div class="fa-chips">${chips}</div>` : ""}
       </div>
     </div>
     ${frase ? `<p class="fa-frase">${esc(frase)}</p>` : ""}
     <div class="fa-mini">
+      ${a.hora_jogo != null || a.dia_jogo != null ? `<div><span>No jogo</span><b>${[horaJogo(a.hora_jogo), a.dia_jogo != null ? `dia ${a.dia_jogo}` : ""].filter(Boolean).join(" · ")}</b></div>` : ""}
       ${creditos != null ? `<div><span>${imgTag("Currency.Credits", "", "img-jogo fa-moeda")}Rendeu</span><b>$ ${fmt(creditos)}</b></div>` : ""}
       ${xp != null ? `<div><span>${imgTag("Currency.Experience", "", "ic-jogo fa-moeda")}Experiência</span><b>${fmt(xp)} XP</b></div>` : ""}
       ${a.nota_manejo ? `<div><span>Manejo</span><b class="${a.nota_manejo.pontos < 0 ? "ruim" : a.nota_manejo.pontos > 0 ? "bom" : ""}">${a.nota_manejo.pontos > 0 ? "+" : ""}${a.nota_manejo.pontos} ponto${Math.abs(a.nota_manejo.pontos) === 1 ? "" : "s"}</b>${(a.nota_manejo.motivos || []).length ? `<small>${esc(a.nota_manejo.motivos.map(m => m.replace(/^[+-]?\d+ /, "")).join(" · "))}</small>` : ""}</div>` : ""}
@@ -209,10 +211,10 @@ function fichaAbateHtml(a) {
     ${p && (p.caca || []).length ? faNotaHtml(a, p, f, tiros) : ""}
   </div>
   <section class="fa-caixa fa-tiros">
-    <div class="fa-h3"><h3>${tiros.length > 1 ? `Os ${tiros.length} tiros` : "O tiro"}</h3><small>${[!tiros.length && a.distancia_m != null ? metros(a.distancia_m) : "", !tiros.length && a.tiros > 1 ? `${a.tiros} tiros` : "", onde ? `você ${onde}` : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
+    <div class="fa-h3"><h3>${tiros.length > 1 ? `Os ${tiros.length} tiros` : "O tiro"}</h3><small>${[!tiros.length && a.distancia_m != null ? metros(a.distancia_m) : "", !tiros.length && a.tiros > 1 ? `${a.tiros} tiros` : "", onde ? `${a.apelido ? "caçador" : "você"} ${onde}` : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
     ${faArmasHtml(a, tiros, f)}
-    ${tiros.length ? `<div class="fa-lado">${tiros.map((t, i) => faTiroHtml(t, i, i === fatal, maxDano, variasArmas)).join("")}</div>`
-      : `${(a.orgaos_nome || []).length ? `<div><b>${esc(a.orgaos_nome.join(", "))}</b>${a.vital ? " (vital)" : ""}</div>` : ""}<p class="item-sub">Os detalhes de cada tiro aparecem quando o jogo salvar este abate.</p>`}
+    ${tiros.length ? `<div class="fa-lado">${tiros.map((t, i) => faTiroHtml(t, i, i === fatal, maxDano, variasArmas, !!a.apelido)).join("")}</div>`
+      : `${(a.orgaos_nome || []).length ? `<div><b>${esc(a.orgaos_nome.join(", "))}</b>${a.vital ? " (vital)" : ""}</div>` : ""}<p class="item-sub">${a.apelido ? `${esc(a.apelido)} ainda não abriu a ficha completa para os outros. Por isso faltam o vento, o horário do jogo e o detalhe de cada tiro.` : "Os detalhes de cada tiro aparecem quando o jogo salvar este abate."}</p>`}
   </section>
 </div>`;
 }
@@ -230,7 +232,8 @@ function renderHistorico() {
     && (!txt || JSON.stringify([a.especie_nome, a.arma_nome, a.calibre_nome, a.orgaos_nome, a.sexo_nome]).toLowerCase().includes(txt)));
   const card = a => `<button type="button" class="hist-i hist-btn" data-f="abrirFichaAbate" data-id="${Number(a.id || 0)}" data-ts="${Number(a.ts || 0)}">
     ${a.figuras && a.figuras.emblema ? `<img class="hist-emb" src="${esc(a.figuras.emblema)}" alt="" loading="lazy" data-some>` : silhueta(a.grupo || "outro", a.especie)}<span class="hist-nome"><b>${esc(a.especie_nome || a.grupo_nome || "Animal")}</b>
-      <small>${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.peso_kg ? num1(a.peso_kg) + " kg" : "", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" : "", metros(a.distancia_m)].filter(x => x && x !== "–").map(esc).join(" · ")}</small></span>
+      <small>${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.peso_kg ? num1(a.peso_kg) + " kg" : "", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" : "", metros(a.distancia_m)].filter(x => x && x !== "–").map(esc).join(" · ")}</small>
+      <small>${[a.arma_nome, a.calibre_nome, a.tiros > 1 ? `${a.tiros} tiros` : "", a.hora_jogo != null ? `${horaJogo(a.hora_jogo)} no jogo` : ""].filter(Boolean).map(esc).join(" · ")}</small></span>
       ${a.medalha_nivel ? `<span class="med-selo ${MED_CLASSE[a.medalha_nivel] || ""}">${esc(MED_NOME[a.medalha_nivel] || "")}</span>` : ""}
       <span class="hist-quando">${quando(a.ts)}${a.dia_jogo != null ? `<small>dia ${a.dia_jogo}</small>` : ""}</span></button>`;
   el.innerHTML = `${pontuacaoResumoHtml()}<div class="hist-filtros">

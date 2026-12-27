@@ -20,9 +20,9 @@ FUNDO, PAPEL, TINTA, FRACO, BOTAO = "#2c1b11", "#efe2c4", "#33210f", "#6b5434", 
 CHAVE_INICIO = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 O_QUE_LE = """O leitor abre o arquivo do save só para leitura. Não muda o save, não instala nada no jogo e não mexe no jogo aberto."""
-O_QUE_VAI = """Fica à vista de todos no ranking: o seu apelido e os seus melhores abates (espécie, reserva, sexo, pontos, medalha, peso, arma, distância, tiros e data).
+O_QUE_VAI = """Fica à vista de todos no ranking: o seu apelido e o seu melhor abate de cada espécie, com a ficha completa (pontos, medalha, peso, arma, cada tiro, distância, órgãos, vento, horário do jogo e data). Você pode fechar a ficha no site.
 
-Só você vê: a lista completa dos seus abates com a ficha, o manejo, o mapa e o jornal da sua reserva.
+Só você vê: a lista completa dos seus abates, o lugar deles no mapa, o manejo e o jornal da sua reserva.
 
 Nunca sai do seu PC: o arquivo do save, o seu nome e número da Steam."""
 

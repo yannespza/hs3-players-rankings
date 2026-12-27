@@ -25,3 +25,4 @@ const medSelo = m => MED_NOMES[m] ? `<span class="med-selo ${m}">${MED_NOMES[m]}
 const SELO_RARA = `<span class="selo-rara" title="Pelagem rara">rara</span>`;
 const nomeEspecie = tag => (BASE.especies[tag] || {}).nome || String(tag || "").split(".").pop();
 const nomeArma = id => (BASE.itens[id] || {}).nome || String(id || "").replace(/^ID_|_C$/g, "").replaceAll("_", " ");
+const ORGAOS_N = { Heart: "coração", Lungs: "pulmão", Artery: "artéria", Brain: "cérebro", Spine: "coluna", Liver: "fígado", Stomach: "estômago", Guts: "vísceras", Neck: "pescoço", Skull: "crânio" };

@@ -220,3 +220,37 @@ test("o nome do arquivo da API não ocupa um parâmetro usado pelas rotas (a Ver
   const usados = [...readFileSync("lib/rotas.js", "utf8").matchAll(/searchParams\.get\("(\w+)"\)/g)].map(m => m[1]);
   assert.ok(usados.includes("rota") && !usados.includes(nome));
 });
+
+test("ficha pública: só do melhor abate, só com o aceite novo, e sem nada que o jogador invente", async () => {
+  const C = "2026.11.05-10.00.00", lixo = "<img src=x onerror=1>";
+  const z = (await pedir("POST", "entrar", { corpo: { apelido: "Ficha", aceite: 2 } })).d, v = (await pedir("POST", "entrar", { corpo: { apelido: "Antigo", aceite: 1 } })).d;
+  const ts = Date.parse("2026-12-20T10:00:00Z") / 1000;
+  const tela = [{ identificador: 71, ts, id: 999, hora_jogo: 8.57, dia_jogo: 47, idade_classe: "Veterano", especie_nome: lixo, galhada: { esq: { pontas: 7, modelo: lixo }, dir: { pontas: lixo } },
+    pontuacao: { caca: [{ item: "Age", nome: lixo, pts: 25, max: 999 }, { item: "Age", pts: 25 }, { item: lixo, pts: 1 }, { item: "NeededShots", pts: 9999 }], creditos: 210, xp: lixo },
+    figuras: { emblema: "https://mal.example/x.png" }, pelo: { tom: lixo },
+    tiros_save: [{ arma: "ID_Browning_BL22GradeII", municao: "B_Ammo_308", local: [-440998, -172556, 1], distancia_m: 149, vento: "pelas suas costas (leva seu cheiro ao bicho)", vento_kmh: 16.2,
+      estado: lixo, arma_nome: lixo, img_arma: lixo, orgaos_dano: [["Falso", 250, "Animals.Organs.Heart"], [lixo, 1, lixo]] }] }];
+  for (const [j, c] of [[z, C], [v, "2026.11.06-10.00.00"]]) {
+    await mandar(j.token, [abate(71, 380), abate(72, 300)], c);
+    assert.equal((await pedir("POST", `tela?carreira=${c}&rota=abates`, { token: j.token, bruto: gzipSync(JSON.stringify(tela)) })).s, 200);
+  }
+  const cod = async (ap, i) => (await q("select a.codigo from pr_abates a join pr_jogadores j on j.id = a.jogador where j.apelido = $1 and identificador = $2", [ap, i]))[0].codigo;
+  const r = await pedir("GET", "abate?codigo=" + await cod("Ficha", 71)), f = r.d, txt = JSON.stringify(f);
+  assert.equal(r.s, 200);
+  assert.deepEqual([f.apelido, f.completa, f.hora_jogo, f.dia_jogo, f.idade_classe, f.pontos_trofeu], ["Ficha", true, 8.57, 47, "Veterano", 380]);
+  assert.deepEqual([f.tiros_save[0].arma_nome, f.tiros_save[0].vento, f.tiros_save[0].estado], ["BL-22 Grade II", "pelas costas do caçador (leva o cheiro ao bicho)", null]);
+  assert.deepEqual(f.tiros_save[0].orgaos_dano, [["Coração", 250, "Animals.Organs.Heart"]]);
+  assert.deepEqual([f.pontuacao.total, f.pontuacao.max, f.pontuacao.xp], [25, 25, null]);
+  for (const x of ["<img", "mal.example", "440998", "999", "local", "identificador", "carreira", "jogador"]) assert.ok(!txt.includes(x), x);
+  assert.equal((await pedir("GET", "abate?codigo=" + await cod("Ficha", 72))).s, 404);            // não é o melhor dele
+  for (const c of ["", "abc", "1.5", "99999999"]) assert.equal((await pedir("GET", "abate?codigo=" + c)).s, 404);
+  const antigo = async () => (await pedir("GET", "abate?codigo=" + await cod("Antigo", 71))).d;
+  assert.deepEqual([(await antigo()).completa, (await antigo()).hora_jogo, (await antigo()).distancia_m], [false, undefined, 120.5]);
+  assert.equal((await pedir("POST", "ficha_publica", { corpo: { valor: true } })).s, 401);
+  assert.equal((await pedir("POST", "ficha_publica", { token: v.token, corpo: { valor: "sim" } })).s, 400);
+  assert.equal((await pedir("POST", "ficha_publica", { token: v.token, corpo: { valor: true } })).s, 200);
+  assert.equal((await antigo()).completa, true);
+  const c = (await pedir("GET", "cacador?apelido=ficha")).d;
+  assert.deepEqual([c.apelido, c.linhas.length, c.linhas[0].pontos], ["Ficha", 1, 380]);
+  assert.equal((await pedir("GET", "cacador?apelido=ninguem")).s, 404);
+});

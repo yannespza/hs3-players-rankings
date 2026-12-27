@@ -5,7 +5,7 @@ const minhas = {};   // telas já baixadas nesta visita
 async function api(metodo, rota, corpo) {
   let r;
   try {
-    r = await fetch("/api/" + rota, { method: metodo, headers: { ...(corpo ? { "Content-Type": "application/json" } : {}), ...(sessao && !/^(ranking|especie|desafios$)/.test(rota) ? { Authorization: "Bearer " + sessao } : {}) },
+    r = await fetch("/api/" + rota, { method: metodo, headers: { ...(corpo ? { "Content-Type": "application/json" } : {}), ...(sessao && !/^(ranking|especie|cacador|abate\?|desafios$)/.test(rota) ? { Authorization: "Bearer " + sessao } : {}) },
       body: corpo ? JSON.stringify(corpo) : undefined });
   } catch { throw new Error("Sem internet agora. Tente de novo daqui a pouco."); }
   const d = await r.json().catch(() => ({}));
@@ -111,14 +111,15 @@ function renderLeitor() {
       <li>Escolha o seu apelido e entre no ranking.</li><li>Deixe o leitor aberto. O jogo salva a cada poucos minutos, e o abate novo aparece aqui.</li></ol></section>
     <section class="cac-bloco"><h3>O que ele faz e o que não faz</h3><ul><li>Abre o arquivo do save só para leitura, com o jogo aberto ou fechado.</li><li>Não instala nada no jogo, não muda o save e não mexe na memória do jogo.</li>
       <li>Nenhum programa de fora pode prometer risco zero, mas ler um arquivo é bem diferente de usar um mod.</li><li>O código é aberto: <a href="https://github.com/yannespza/hs3-players-rankings" rel="noopener">veja no GitHub</a>.</li></ul></section>
-    <section class="cac-bloco"><h3>O que fica à vista</h3><ul><li><b>Todos veem:</b> o seu apelido, os desafios que você cria e, no ranking e nos desafios, o abate (espécie, reserva, sexo, pontos, medalha, peso, arma, distância, tiros e data).</li>
-      <li><b>Só você vê:</b> a lista completa dos seus abates com a ficha, o Manejo, o Mapa com a posição dos abates, o Jornal e a Linha do tempo.</li><li><b>Nunca sai do seu PC:</b> o arquivo do save, o seu nome e número da Steam.</li>
+    <section class="cac-bloco"><h3>O que fica à vista</h3><ul><li><b>Todos veem:</b> o seu apelido, os desafios que você cria e, no ranking e nos desafios, o abate (espécie, reserva, sexo, pontos, medalha, peso, arma, distância, tiros, órgão e data).</li>
+      <li><b>Todos veem, se você deixar:</b> a ficha completa do seu melhor abate de cada espécie, com cada tiro, o vento, o horário do jogo e a nota da caçada. O lugar no mapa nunca aparece.${conta ? ` <br>A sua está <b>${conta.ficha_publica ? "aberta" : "fechada"}</b>. <button class="btn-papel" data-f="fichaPublica" data-valor="${conta.ficha_publica ? 0 : 1}">${conta.ficha_publica ? "Fechar para os outros" : "Abrir para todos"}</button>` : ""}</li>
+      <li><b>Só você vê:</b> a lista completa dos seus abates, o Manejo, o Mapa com a posição dos abates, o Jornal e a Linha do tempo.</li><li><b>Nunca sai do seu PC:</b> o arquivo do save, o seu nome e número da Steam.</li>
       <li>"Sair do ranking", no leitor, apaga tudo.</li></ul></section>
     <section class="cac-bloco"><h3>PlayStation e Xbox</h3><p>Os consoles não deixam ler o save. O envio por foto da tela fica para mais adiante.</p></section></div></div>`;
 }
 
 // ------------------------------------------------ toques: data-f chama a função, data-m trata campos
-const ACOES = { ir: d => { rkEsp = null; ir(d.id); }, entrar, desconectar, abrirVisuais, moFecharModal, fecharFichaAbate, escolherVisual: d => escolherVisual(d.id),
+const ACOES = { ir: d => { rkPilha = []; ir(d.id); }, entrar, desconectar, abrirVisuais, moFecharModal, fecharFichaAbate, escolherVisual: d => escolherVisual(d.id),
   abrirFichaAbate: d => abrirFichaAbate(Number(d.id), Number(d.ts)), histMais: () => { histVer += 60; renderHistorico(); },
   meuIr: d => { meuAba = abaDe[parte] = d.id; histFicha = null; renderMeus(); }, recFiltro: d => { recRes = d.id; desenharTela(); }, colFiltro: d => { colRes = d.id; desenharTela(); },
   resTrocar: d => { resSel = d.id; mjEsp = null; desenharTela(); }, jornalAbrir: d => { jornalN = Number(d.id); desenharTela(); if (innerWidth < 800) $("jornal").scrollIntoView({ behavior: "smooth" }); },
@@ -127,7 +128,8 @@ const ACOES = { ir: d => { rkEsp = null; ir(d.id); }, entrar, desconectar, abrir
   desafioNovo: () => { desForm = true; renderDesafios(); }, desafioApagar: d => confirmar("Apagar este desafio e o resultado dele?", "Apagar", async () => { await api("POST", "desafio_apagar", { id: d.id }); rkDados = {}; moAviso("Desafio apagado. Some para todos em até 2 minutos.", "ok"); }),
   denunciar: d => denunciar(d.codigo, d.apelido), moderar: d => confirmar({ ocultar: "Tirar este abate do ranking?", mostrar: "Devolver este abate ao ranking?", dispensar: "Dispensar as denúncias deste abate?", bloquear: `Bloquear ${d.apelido}? Sai do ranking e dos desafios.`, desbloquear: `Desbloquear ${d.apelido}?` }[d.acao], "Confirmar", async () => { await api("POST", "moderar", { acao: d.acao, codigo: Number(d.codigo) || null, apelido: d.apelido }); renderModeracao(); }),
   rkMes: d => { rkMes = d.id; renderRanking(); },
-  rkFiltro: d => { rkRes = d.id; renderRanking(); }, rkAbrir: d => { rkEsp = d.id; renderEspecie(); $("p-ranking").scrollTop = 0; }, rkVoltar: () => { rkEsp = null; renderRanking(); },
+  rkFiltro: d => { rkRes = d.id; renderRanking(); }, rkAbrir: d => rkEntrar("especie", d.id), rkCacador: d => rkEntrar("cacador", d.id), rkFicha: d => rkEntrar("ficha", d.id), rkVoltar: () => rkVoltar(),
+  fichaPublica: async d => { try { conta.ficha_publica = (await api("POST", "ficha_publica", { valor: d.valor === "1" })).ficha_publica; renderLeitor(); moAviso(conta.ficha_publica ? "Ficha completa aberta para todos." : "Ficha fechada. Some para os outros em alguns minutos.", "ok"); } catch (e) { moAviso(e.message, "erro"); } },
   verAbate: async d => { ir("meus"); meuAba = abaDe.meus = "abates"; histFicha = { id: Number(d.id), ts: Number(d.ts) }; await renderMeus(); rolo().scrollTop = 0; },
   atualizar: async () => { await verConta().catch(e => moAviso(e.message, "erro")); renderMeus(); } };
 document.addEventListener("click", e => {

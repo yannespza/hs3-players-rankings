@@ -82,3 +82,17 @@ button.ficha-l:hover { background: var(--papel-3); }
 .mod-item ul { margin: 4px 0 0; padding-left: 18px; }
 .mod-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: start; }
 @media (max-width: 820px) { .mp-mapa { height: min(62vh, calc(100vw - 48px)); } .trilho button { letter-spacing: 0 !important; } }
+
+/* ranking: cartão com o resumo do tiro, nome que abre o caçador, linha que abre a ficha */
+.rk-cartao { display: grid; gap: 4px; align-content: start; }
+.rk-cartao .ficha-l { height: 100%; }
+.rk-cartao .btn-papel { justify-self: start; }
+.rk-nome, .rk-linha { font: inherit; color: inherit; background: none; border: 0; padding: 6px 0; text-align: left; cursor: pointer; }
+.rk-nome { font-weight: 700; text-decoration: underline; text-decoration-color: var(--linha-2); text-underline-offset: 3px; }
+.rk-linha { display: block; width: 100%; }
+.rk-linha small { display: block; line-height: 1.45; }
+.rk-linha em { font: 700 12px var(--cond); color: var(--ferrugem); text-transform: uppercase; }
+.rk-nome:hover, .rk-linha:hover b { color: var(--ferrugem); }
+.fa-topo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+/* jornal: a lista comprida de caçadas passa para a segunda coluna em vez de deixar metade da folha vazia */
+.jn-secao { break-inside: auto; } .jn-secao h4 { break-after: avoid; } .jn-secao li { break-inside: avoid; }
