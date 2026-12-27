@@ -74,14 +74,18 @@ def versao_nova():
 
 
 class Janela:
-    def __init__(self, quieto=False, servico_=None, so_janela=False):
+    def __init__(self, quieto=False, servico_=None, so_janela=False, escala=None):
         self.s, self.fila, self.icone, self.fim = servico_ or servico.Servico(), queue.Queue(), None, threading.Event()
         self.acorda = threading.Event()
         self.r = tk.Tk()
         self.r.title(NOME)
         self.r.configure(bg=FUNDO)
-        self.r.geometry("460x560")
-        self.r.minsize(420, 520)
+        if escala:                         # os testes imitam o Windows com letras em 125%
+            self.r.tk.call("tk", "scaling", escala * 96 / 72)
+        # com as letras do Windows ampliadas, a janela e a quebra de linha crescem junto
+        self.f, self.aperto = max(1.0, self.r.winfo_fpixels("1i") / 96), False
+        self.r.geometry(f"{int(460 * self.f)}x{int(560 * self.f)}")
+        self.r.minsize(int(420 * self.f), int(520 * self.f))
         try:
             self.r.iconbitmap(recurso("icone.ico"))
         except tk.TclError:
@@ -103,16 +107,16 @@ class Janela:
 
     # ---------------------------------------------------------------- pedaços da janela
     def texto(self, t, tam=10, cor=TINTA, negrito=False, topo=0):
-        w = tk.Label(self.corpo, text=t, bg=PAPEL, fg=cor, justify="left", anchor="w", wraplength=380,
-                     font=("Segoe UI", tam, "bold" if negrito else "normal"))
-        w.pack(fill="x", pady=(topo, 0))
+        w = tk.Label(self.corpo, text=t, bg=PAPEL, fg=cor, justify="left", anchor="w", wraplength=int(380 * self.f),
+                     font=("Segoe UI", tam - self.aperto, "bold" if negrito else "normal"))
+        w.pack(fill="x", pady=(topo // 2 if self.aperto else topo, 0))
         return w
 
     def botao(self, t, f, forte=True, pai=None):
-        b = tk.Button(pai or self.corpo, text=t, command=f, relief="flat", cursor="hand2", padx=12, pady=7, font=("Segoe UI", 10, "bold"),
+        b = tk.Button(pai or self.corpo, text=t, command=f, relief="flat", cursor="hand2", padx=12, pady=3 if self.aperto else 7, font=("Segoe UI", 10, "bold"),
                       bg=BOTAO if forte else "#d8c69d", fg="#fff" if forte else TINTA, activebackground="#a4602f" if forte else "#cbb78a",
                       activeforeground="#fff" if forte else TINTA)
-        b.pack(fill="x", pady=(8, 0))
+        b.pack(fill="x", pady=(5 if self.aperto else 8, 0))
         return b
 
     def desenhar(self):
@@ -123,10 +127,13 @@ class Janela:
         self.ajustar()
 
     def ajustar(self):
-        """A janela cresce até caber tudo: nenhum botão fica cortado embaixo."""
+        """A janela cresce até caber tudo: nenhum botão fica cortado embaixo. Em tela baixa, aperta as letras."""
         self.r.update_idletasks()
-        h = min(max(560, self.r.winfo_reqheight()), self.r.winfo_screenheight() - 80)
-        self.r.geometry(f"460x{h}")
+        limite = self.r.winfo_screenheight() - 90
+        if self.r.winfo_reqheight() > limite and not self.aperto:
+            self.aperto = True
+            return self.desenhar()
+        self.r.geometry(f"{int(460 * self.f)}x{min(max(int(560 * self.f), self.r.winfo_reqheight()), limite)}")
 
     def tela_entrada(self):
         self.texto("O que ele lê", 11, negrito=True)
