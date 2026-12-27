@@ -32,50 +32,139 @@ function envDesenhar() {
   if (b) b.disabled = !!env && !env.erro && !env.feito;
 }
 
+// a leitura guarda o save aberto entre um passo e outro: um envio de cada vez
+let fila = Promise.resolve();
+const naFila = f => { const r = fila.then(f); fila = r.catch(() => {}); return r; };
+const enviados = { conta: null, abates: new Set(), telas: {} };   // o que o site já aceitou nesta visita
+const marcaDe = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
+
+/** lê o save e envia o resultado. `soNovos` (leitura automática) manda só os abates e as telas que mudaram nesta visita */
+async function lerEEnviar(arq, passo, soNovos) {
+  const quem = sessao, mesma = () => { if (sessao !== quem) throw new Error(T`Entre na sua conta antes de enviar.`); };
+  if (enviados.conta !== quem) Object.assign(enviados, { conta: quem, abates: new Set(), telas: {} });
+  passo(T`Preparando a leitura. Na primeira vez leva alguns segundos.`, 0.05);
+  const pronto = trabalho({ tipo: "preparar" });
+  pronto.catch(() => {});
+  while (Date.now() - arq.lastModified < 5000) { passo(T`O jogo acabou de gravar o save. Esperando ele terminar…`, 0.08); await dorme(1000); }
+  let dados;
+  try { dados = await arq.arrayBuffer(); } catch { throw Object.assign(new Error(T`O jogo mexeu no save enquanto eu lia. Escolha o arquivo de novo.`), { mexeu: true }); }
+  await pronto;
+  passo(T`Lendo o save aqui no navegador…`, 0.3);
+  const a = await trabalho({ tipo: "abrir", save: dados }, [dados]);
+  if (a.erro === "formato") throw new Error(T`Não reconheci este save. Se o jogo atualizou há pouco, o formato pode ter mudado: avise para a leitura ser ajustada.`);
+  if (a.erro) throw Object.assign(new Error(T`Não consegui ler este arquivo. Confira se é o saveslot_0.sav; se o jogo está aberto, espere uns segundos e escolha de novo.`), { mexeu: true });
+  mesma();
+  // o histórico do Manejo fica guardado no site: a contagem continua de onde parou, em qualquer aparelho
+  let censo = null;
+  try { censo = JSON.stringify(await api("GET", `minha?carreira=${encodeURIComponent(a.carreira)}&rota=censo`)); }
+  catch (e) { if (e.status !== 404) throw e; censo = censoAntigo; }
+  passo(T`Montando as suas telas…`, 0.45);
+  const r = await trabalho({ tipo: "montar", mtime: arq.lastModified / 1000, censo });
+  const feito = { validos: r.validos, novos: 0, fora: 0, recusados: 0, avisos: r.avisos, carreira: r.carreira };
+  const chave = x => r.carreira + " " + x, lista = soNovos ? r.ranking.filter(x => !enviados.abates.has(chave(x.identificador))) : r.ranking;
+  for (let i = 0; i < lista.length; i += 200) {
+    mesma();
+    passo(T`Enviando os abates (${Math.min(i + 200, lista.length)} de ${lista.length})…`, 0.5 + 0.2 * i / lista.length);
+    const lote = lista.slice(i, i + 200), x = await api("POST", "abates", { carreira: r.carreira, lista: lote, versao: "site" });
+    lote.forEach(l => enviados.abates.add(chave(l.identificador)));
+    feito.novos += x.novos || 0; feito.fora += x.de_outra_conta || 0; feito.recusados += x.recusados || 0;
+  }
+  const nomes = Object.keys(r.telas), rotas = nomes.filter(t => t !== "censo").concat(nomes.includes("censo") ? ["censo"] : []);   // o histórico vai por último
+  for (const [i, rota] of rotas.entries()) {
+    mesma();
+    const marca = await marcaDe(r.telas[rota]);
+    if (soNovos && enviados.telas[chave(rota)] === marca) continue;
+    passo(T`Enviando as suas telas…`, 0.7 + 0.3 * i / rotas.length);
+    await apiTela(r.carreira, rota, r.telas[rota]);
+    enviados.telas[chave(rota)] = marca;
+  }
+  censoAntigo = null;
+  Object.keys(minhas).forEach(k => delete minhas[k]);
+  rkDados = {};
+  return feito;
+}
+
+/** envio pedido pela pessoa, com o andamento na tela. Devolve true se deu certo */
 async function enviarSave(arq) {
-  if (env && !env.erro && !env.feito) return;
+  if (env && !env.erro && !env.feito) return false;
   try {
     if (!conta) throw new Error(T`Entre na sua conta antes de enviar.`);
     if (!/\.sav$/i.test(arq.name) || /^(saveslotinfo|gamesettings|enhancedinputusersettings)\.sav$/i.test(arq.name) || arq.size < 20_000)
       throw new Error(T`Esse não é o arquivo dos abates. O certo se chama saveslot_0.sav e é o maior da pasta.`);
     if (arq.size > 80_000_000) throw new Error(T`Esse arquivo é grande demais para ser um save do jogo.`);
     envPasso(T`Preparando a leitura. Na primeira vez leva alguns segundos.`, 0.05);
-    const pronto = trabalho({ tipo: "preparar" });
-    while (Date.now() - arq.lastModified < 5000) { envPasso(T`O jogo acabou de gravar o save. Esperando ele terminar…`, 0.08); await dorme(1000); }
-    let dados;
-    try { dados = await arq.arrayBuffer(); } catch { throw new Error(T`O jogo mexeu no save enquanto eu lia. Escolha o arquivo de novo.`); }
-    await pronto;
-    envPasso(T`Lendo o save aqui no navegador…`, 0.3);
-    const a = await trabalho({ tipo: "abrir", save: dados }, [dados]);
-    if (a.erro === "formato") throw new Error(T`Não reconheci este save. Se o jogo atualizou há pouco, o formato pode ter mudado: avise para a leitura ser ajustada.`);
-    if (a.erro) throw new Error(T`Não consegui ler este arquivo. Confira se é o saveslot_0.sav; se o jogo está aberto, espere uns segundos e escolha de novo.`);
-    // o histórico do Manejo fica guardado no site: a contagem continua de onde parou, em qualquer aparelho
-    let censo = null;
-    try { censo = JSON.stringify(await api("GET", `minha?carreira=${encodeURIComponent(a.carreira)}&rota=censo`)); }
-    catch (e) { if (e.status !== 404) throw e; censo = censoAntigo; }
-    envPasso(T`Montando as suas telas…`, 0.45);
-    const r = await trabalho({ tipo: "montar", mtime: arq.lastModified / 1000, censo });
-    const feito = { validos: r.validos, novos: 0, fora: 0, recusados: 0, avisos: r.avisos };
-    for (let i = 0; i < r.ranking.length; i += 200) {
-      envPasso(T`Enviando os abates (${Math.min(i + 200, r.ranking.length)} de ${r.ranking.length})…`, 0.5 + 0.2 * i / r.ranking.length);
-      const x = await api("POST", "abates", { carreira: r.carreira, lista: r.ranking.slice(i, i + 200), versao: "site" });
-      feito.novos += x.novos || 0; feito.fora += x.de_outra_conta || 0; feito.recusados += x.recusados || 0;
-    }
-    const nomes = Object.keys(r.telas), rotas = nomes.filter(t => t !== "censo").concat(nomes.includes("censo") ? ["censo"] : []);   // o histórico vai por último
-    for (const [i, rota] of rotas.entries()) {
-      envPasso(T`Enviando as suas telas…`, 0.7 + 0.3 * i / rotas.length);
-      await apiTela(r.carreira, rota, r.telas[rota]);
-    }
-    censoAntigo = null;
-    Object.keys(minhas).forEach(k => delete minhas[k]);
-    rkDados = {}; histAbates = []; histFicha = null; meuSave = r.carreira;
+    const feito = await naFila(() => lerEEnviar(arq, envPasso, false));
+    histAbates = []; histFicha = null; meuSave = feito.carreira;
     await verConta().catch(() => {});
     env = { feito };
     if (document.body.dataset.aba === "enviar") renderEnviar();
+    return true;
   } catch (e) {
     env = { erro: e.message || T`Tente de novo.` };
     conta ? envDesenhar() : renderEnviar();
+    return false;
   }
+}
+
+// ------------------------------------------------ leitura automática, sem instalar nada
+// O navegador só deixa o site reler um arquivo que a pessoa arrastou para a página, e só enquanto a página está aberta.
+// O acesso é de leitura. Ao fechar ou recarregar, o Chrome tira o acesso (a pasta do save é protegida): é preciso arrastar de novo.
+const AUTO_OLHA = 20_000, AUTO_CALMA = 10_000, AUTO_ESPACO = 180_000;   // olha a cada 20 s; espera o save parar 10 s; envia no máximo a cada 3 min
+const autoDa = () => typeof DataTransferItem !== "undefined" && "getAsFileSystemHandle" in DataTransferItem.prototype && matchMedia("(pointer: fine)").matches;
+let auto = null, autoAviso = "";
+function autoLigar(arquivo, visto) {
+  autoDesligar();
+  const a = auto = { arquivo, visto, tentou: Date.now(), enviou: Date.now(), falhas: 0, lendo: false, aviso: "" };
+  // enquanto segura esta trava, o navegador não congela a aba que ficou atrás do jogo
+  navigator.locks?.request("hs3pr-auto-" + Math.random(), () => new Promise(r => { a === auto ? a.soltar = r : r(); })).catch(() => {});
+  a.relogio = setInterval(autoOlhar, AUTO_OLHA);
+  autoDesenhar();
+}
+function autoDesligar(aviso = "") {
+  if (auto) { clearInterval(auto.relogio); auto.soltar?.(); }
+  auto = null; autoAviso = aviso;
+  autoDesenhar();
+}
+async function autoOlhar() {
+  const a = auto;
+  if (!a || a.lendo) return;
+  if (!conta) return autoDesligar();
+  a.lendo = true;
+  try {
+    const arq = await a.arquivo.getFile(), agora = Date.now();
+    if (arq.lastModified !== a.visto && agora - arq.lastModified >= AUTO_CALMA && agora - a.tentou >= AUTO_ESPACO) {
+      a.enviando = true; autoDesenhar();
+      a.tentou = agora;
+      const f = await naFila(() => lerEEnviar(arq, () => {}, true));
+      a.visto = arq.lastModified; a.enviou = Date.now();
+      if (a !== auto) return;
+      await verConta().catch(() => {});
+      if (f.novos) moAviso(f.novos === 1 ? T`1 abate novo entrou no ranking.` : T`${fmt(f.novos)} abates novos entraram no ranking.`, "ok");
+    }
+    a.falhas = 0; a.aviso = "";
+  } catch (e) {
+    if (a !== auto) return;
+    a.falhas++;
+    if (e.name === "NotAllowedError" || e.name === "SecurityError") return autoDesligar(T`O navegador tirou o acesso ao arquivo. Arraste o save de novo para religar.`);
+    // o jogo troca o arquivo ao salvar: some por um instante e volta
+    if (e.name === "NotFoundError") { if (a.falhas >= 6) return autoDesligar(T`O arquivo do save sumiu dessa pasta. Arraste o save de novo para religar.`); }
+    else if (e.mexeu) a.tentou = 0;      // o jogo gravou bem na hora: tenta na próxima olhada
+    else a.aviso = e.message;
+  } finally {
+    a.lendo = a.enviando = false;
+    if (a === auto) autoDesenhar();
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) autoOlhar(); });
+function autoDesenhar() {
+  const el = $("env-auto");
+  if (!el) return;
+  const hora = t => new Date(t).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
+  el.innerHTML = auto ? `<div class="env-feito"><b>${auto.enviando ? T`O jogo salvou. Lendo e enviando…` : T`Leitura automática ligada`}</b>
+      <span>${T`Deixe esta página aberta enquanto joga; pode ficar atrás do jogo. Último envio às ${hora(auto.enviou)}.`}</span>
+      ${auto.aviso ? `<span class="item-sub">${esc(auto.aviso)} ${T`Vou tentar de novo sozinho.`}</span>` : ""}
+      <p><button class="btn-papel" data-f="autoDesligar">${T`Desligar`}</button></p></div>`
+    : autoAviso ? `<p class="env-erro">${esc(autoAviso)}</p>` : "";
 }
 async function apiTela(carreira, rota, bytes) {
   let r;
@@ -103,7 +192,13 @@ document.addEventListener("change", e => {
 for (const ev of ["dragover", "drop"]) document.addEventListener(ev, e => {
   if (document.body.dataset.aba !== "enviar" || !conta || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
   e.preventDefault();
-  if (ev === "drop" && e.dataTransfer.files[0]) enviarSave(e.dataTransfer.files[0]);
+  if (ev !== "drop" || !e.dataTransfer.files[0]) return;
+  const item = autoDa() && [...e.dataTransfer.items].find(i => i.kind === "file"), pedido = item && item.getAsFileSystemHandle();   // só vale durante o evento
+  const arq = e.dataTransfer.files[0];
+  enviarSave(arq).then(async ok => {
+    const h = ok && pedido && await pedido.catch(() => null);
+    if (h && h.kind === "file" && conta) autoLigar(h, arq.lastModified);
+  });
 });
 async function copiar(txt) {
   try { await navigator.clipboard.writeText(txt); moAviso(T`Copiado.`, "ok"); } catch { moAviso(T`Não deu para copiar. Selecione o texto e copie.`, "erro"); }
@@ -180,8 +275,8 @@ function renderEnviar() {
       <li>${T`<b>Todos veem:</b> o seu apelido, os desafios que você cria, o seu melhor abate de cada espécie com a ficha completa (arma, cada tiro, distância, órgãos, vento, horário do jogo e nota da caçada) e o resumo dos abates que somam na competição do mês.`}${conta ? ` <br>${conta.ficha_publica ? T`A ficha completa está <b>aberta</b>.` : T`A ficha completa está <b>fechada</b>.`} <button class="btn-papel" data-f="fichaPublica" data-valor="${conta.ficha_publica ? 0 : 1}">${conta.ficha_publica ? T`Fechar para os outros` : T`Abrir para todos`}</button>` : ""}</li>
       <li>${T`<b>Só você vê:</b> a lista completa dos seus abates, o lugar deles no mapa, o Manejo, o Jornal e a Linha do tempo.`}</li>
       <li>${T`<b>Nunca sai do seu computador:</b> o arquivo do save, o seu nome e o seu número da Steam.`}</li></ul></section>`;
-  const leitor = `<section class="cac-bloco"><h3>${T`Envio automático (opcional)`}</h3>
-      <p>${T`Quem não quer enviar o save a cada jogada pode usar o leitor: um programa pequeno para Windows que fica aberto e envia sozinho sempre que o jogo salva. Ele só lê o save: não é mod e não muda nada no jogo.`}</p>
+  const leitor = `<section class="cac-bloco"><h3>${T`Leitor instalado (opcional)`}</h3>
+      <p>${T`Para enviar sempre, mesmo com o site fechado, existe o leitor: um programa pequeno para Windows que fica aberto e envia sozinho sempre que o jogo salva. Ele só lê o save: não é mod e não muda nada no jogo.`}</p>
       <a class="btn sec" href="${LEITOR_URL}">${T`Baixar o leitor para Windows`}</a>
       <ul><li>${T`<b>Aviso sincero:</b> é um programa novo e sem assinatura paga. O Windows avisa que não o conhece (clique em "Mais informações" e em "Executar assim mesmo") e alguns antivírus desconfiam de programas assim. Se isso incomodar, fique no envio pelo site, que não instala nada.`}</li>
       <li>${T`<b>Conta criada aqui no site:</b> no leitor, escolha "Já tenho conta" e digite o código de recuperação.`}</li>
@@ -212,6 +307,14 @@ function renderEnviar() {
         <li>${T`Abra a pasta que começa com "steam" e escolha <b>saveslot_0.sav</b>.`}</li></ol>
       <p class="item-sub">${T`Da segunda vez em diante a janela já abre nessa pasta. Envie de novo depois de jogar: abate novo só entra com um envio, e nos desafios e na competição vale o que chegar até 48 horas depois do fim.`}</p>
       ${ultimos ? `<h4>${T`O que já chegou`}</h4><ul>${ultimos}</ul>` : ""}</section>
+    <section class="cac-bloco env"><h3>${T`Automático, sem instalar nada`}</h3>
+      <p>${T`Arraste o save para esta página em vez de escolher. Enquanto ela ficar aberta, o site relê o arquivo sozinho e envia os abates novos a cada vez que o jogo salva.`}</p>
+      <div id="env-auto" role="status" aria-live="polite"></div>
+      ${autoDa() ? `<ol><li>${T`Aperte <b>Windows + R</b>, cole este caminho e aperte Enter:`}<br><code>${esc(PASTA_SAVE)}</code> <button class="btn-papel" data-f="copiarTxt" data-txt="${esc(PASTA_SAVE)}">${T`Copiar`}</button></li>
+        <li>${T`Abra a pasta que começa com "steam" e arraste o <b>saveslot_0.sav</b> para esta página.`}</li>
+        <li>${T`Deixe a página aberta e vá jogar.`}</li></ol>
+      <p class="item-sub">${T`O site não acha a pasta sozinho nem continua depois de fechar a página: é uma proteção do navegador. Se fechar ou recarregar, arraste o arquivo de novo. O site só lê; ele não consegue mudar o save.`}</p>`
+      : `<p class="item-sub">${T`Funciona no Chrome e no Edge, no computador. Neste navegador, use "Escolher o save".`}</p>`}</section>
     <section class="cac-bloco"><h3>${T`Sua conta`}</h3><p>${T`Você entrou como <b>${esc(conta.apelido)}</b>.`}</p>
       <p class="env-botoes"><button class="btn-papel" data-f="conectarAparelho">${T`Conectar outro aparelho`}</button> <button class="btn-papel" data-f="novaRecuperacao">${T`Novo código de recuperação`}</button> <button class="btn-papel" data-f="desconectar">${T`Sair deste aparelho`}</button></p>
       <p class="item-sub">${T`Para ver pelo celular, use "Conectar outro aparelho". O código de recuperação é a chave da conta: quem perde o código e sai de todos os aparelhos perde a conta.`}</p></section>
@@ -225,4 +328,5 @@ function renderEnviar() {
     <section class="cac-bloco"><h3>${T`Sair do ranking`}</h3><p>${T`Apaga a conta e tudo o que foi enviado. O save do jogo não muda.`}</p>
       <p><button class="btn-papel perigo" data-f="apagarConta">${T`Apagar minha conta e meus dados`}</button></p></section></div></div>`;
   envDesenhar();
+  autoDesenhar();
 }

@@ -28,7 +28,7 @@ async function desconectar() {
   await api("POST", "desconectar", {}).catch(() => {});
   sessao = conta = meuSave = null;
   Object.keys(minhas).forEach(k => delete minhas[k]);
-  histAbates = []; histFicha = null; env = null; censoAntigo = null;
+  histAbates = []; histFicha = null; env = null; censoAntigo = null; autoDesligar();
   guarda.pôr("hs3pr_sessao", null);
   desenharConta();
   ir("ranking");
@@ -111,7 +111,7 @@ const ACOES = { ir: d => { rkPilha = []; ir(d.id); }, entrar, desconectar, abrir
   fichaPublica: async d => { try { conta.ficha_publica = (await api("POST", "ficha_publica", { valor: d.valor === "1" })).ficha_publica; renderEnviar(); moAviso(conta.ficha_publica ? T`Ficha completa aberta para todos.` : T`Ficha fechada. Some para os outros em alguns minutos.`, "ok"); } catch (e) { moAviso(e.message, "erro"); } },
   verAbate: async d => { ir("meus"); meuAba = abaDe.meus = "abates"; histFicha = { id: Number(d.id), ts: Number(d.ts) }; await renderMeus(); rolo().scrollTop = 0; },
   envEscolher: () => $("env-arq").click(), envCenso: () => $("env-censo").click(), copiarTxt: d => copiar(d.txt), copiarRec: () => copiar($("rec-cod").textContent),
-  conectarAparelho, novaRecuperacao, apagarConta,
+  conectarAparelho, novaRecuperacao, apagarConta, autoDesligar: () => autoDesligar(),
   atualizar: async () => { await verConta().catch(e => moAviso(e.message, "erro")); renderMeus(); } };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-f]");
