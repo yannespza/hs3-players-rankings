@@ -48,6 +48,7 @@ with sync_playwright() as p:
             cdp.send("Input.dispatchDragEvent", {"type": t, "x": 500, "y": 400, "data": {"items": [], "files": [alvo], "dragOperationsMask": 1}})
 
     grava(ANTIGO, 60)
+    g.click("#abas [data-id=ranking]")                    # arrastar na página inicial também vale: vai para Enviar
     arrasta()
     g.wait_for_selector("#env-auto >> text=Leitura automática ligada", timeout=90_000)
     print("1º envio:", g.inner_text("#env-estado").split("\n")[0], len(envios), "pedidos")
@@ -101,6 +102,9 @@ with sync_playwright() as p:
     grava(ANTIGO)
     g.wait_for_timeout(8_000)
     assert not envios, envios
+    arrasta()                                             # sem conta: pede para entrar e não envia nada
+    g.wait_for_selector("#apelido")
+    assert not envios and g.url.startswith("http://127.0.0.1:8123"), envios
     c.close()
 print("erros do navegador:", erros)
 sys.exit(1 if erros else 0)

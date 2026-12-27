@@ -190,11 +190,13 @@ document.addEventListener("change", e => {
 });
 // arrastar o save para a página
 for (const ev of ["dragover", "drop"]) document.addEventListener(ev, e => {
-  if (document.body.dataset.aba !== "enviar" || !conta || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
-  e.preventDefault();
+  if (!e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault();                                     // em qualquer aba: sem isto o navegador abriria o arquivo
   if (ev !== "drop" || !e.dataTransfer.files[0]) return;
+  if (!conta) { moAviso(T`Entre na sua conta antes de enviar.`, "erro"); return entrar(); }
   const item = autoDa() && [...e.dataTransfer.items].find(i => i.kind === "file"), pedido = item && item.getAsFileSystemHandle();   // só vale durante o evento
   const arq = e.dataTransfer.files[0];
+  if (document.body.dataset.aba !== "enviar") ir("enviar");
   enviarSave(arq).then(async ok => {
     const h = ok && pedido && await pedido.catch(() => null);
     if (h && h.kind === "file" && conta) autoLigar(h, arq.lastModified);
@@ -315,6 +317,7 @@ function renderEnviar() {
         <li>${T`Deixe a página aberta e vá jogar.`}</li></ol>
       <p class="item-sub">${T`O site não acha a pasta sozinho nem continua depois de fechar a página: é uma proteção do navegador. Se fechar ou recarregar, arraste o arquivo de novo. O site só lê; ele não consegue mudar o save.`}</p>`
       : `<p class="item-sub">${T`Funciona no Chrome e no Edge, no computador. Neste navegador, use "Escolher o save".`}</p>`}</section>
+    ${parouHtml()}
     <section class="cac-bloco"><h3>${T`Sua conta`}</h3><p>${T`Você entrou como <b>${esc(conta.apelido)}</b>.`}</p>
       <p class="env-botoes"><button class="btn-papel" data-f="conectarAparelho">${T`Conectar outro aparelho`}</button> <button class="btn-papel" data-f="novaRecuperacao">${T`Novo código de recuperação`}</button> <button class="btn-papel" data-f="desconectar">${T`Sair deste aparelho`}</button></p>
       <p class="item-sub">${T`Para ver pelo celular, use "Conectar outro aparelho". O código de recuperação é a chave da conta: quem perde o código e sai de todos os aparelhos perde a conta.`}</p></section>

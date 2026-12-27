@@ -31,6 +31,29 @@ const cartaoAbate = (x, dono) => `<div class="rk-cartao"><button class="ficha-l 
       ${silCel(x.especie)}<div class="fl-txt"><b>${esc(nomeEspecie(x.especie))}</b><small>${dono ? `<span class="fl-dono">${esc(x.apelido)}</span> · ` : ""}${esc(nomeMapa(x.reserva))}${dono ? "" : " · " + quandoIso(x.feito_em)}</small></div>
       <div class="fl-num"><strong>${num1(x.pontos)} <small>pts</small></strong>${medSelo(MED_N[x.medalha])}</div><div class="fl-extra"><span>${tiroTxt(x)}</span></div></button>${x.cacadores > 1 ? `<button class="btn-papel" data-f="rkAbrir" data-id="${esc(x.especie)}">${T`Ver os ${x.cacadores} caçadores desta espécie`}</button>` : ""}</div>`;
 const porNome = (a, b) => nomeEspecie(a.especie).localeCompare(nomeEspecie(b.especie), LOC);
+// explicação do envio, no topo da página inicial. No PC começa aberta; quem fecha não a vê aberta de novo
+const ajudaAberta = { como: guarda.ler("hs3pr_como") ? guarda.ler("hs3pr_como") === "1" : innerWidth > 820, parou: false };
+document.addEventListener("toggle", e => {
+  const k = e.target.dataset && e.target.dataset.ajuda;
+  if (!k || !e.target.isConnected) return;
+  ajudaAberta[k] = e.target.open;
+  if (k === "como") guarda.pôr("hs3pr_como", e.target.open ? "1" : "0");
+}, true);
+const parouHtml = () => `<details class="cac-bloco guia-envio" data-ajuda="parou" ${ajudaAberta.parou ? "open" : ""}><summary><h3>${T`Parou de ler sozinho?`}</h3></summary><ul>
+    <li>${T`<b>Veja se está ligado:</b> na aba Enviar tem que aparecer "Leitura automática ligada". Se não aparece, arraste o save de novo para a página.`}</li>
+    <li>${T`<b>Fechou, recarregou ou trocou o idioma da página?</b> O navegador tira o acesso ao arquivo. Arraste de novo. Nada se perde: os abates feitos nesse tempo sobem juntos.`}</li>
+    <li>${T`<b>Está ligado, mas o abate não apareceu?</b> Ele só sobe depois que o jogo salva: espere uns 5 minutos. O ranking mostra só o melhor de cada espécie; a lista completa fica em Caçadas, em Abates.`}</li>
+    <li>${T`<b>Desliga sempre depois de um tempo atrás do jogo?</b> O navegador pode ter posto a página para dormir. No Chrome, em Configurações, Desempenho, ponha este site na lista dos que ficam sempre ativos.`}</li>
+    <li>${T`<b>Apareceu "Não reconheci este save"?</b> O jogo mudou o formato numa atualização e a leitura precisa ser ajustada. Os seus abates continuam no save e entram depois.`}</li>
+    <li>${T`<b>Nada resolveu?</b> Use o botão "Escolher o save" na aba Enviar depois de jogar. Ele não depende da leitura automática.`}</li></ul></details>`;
+const ajudaHtml = () => `<div class="guia-grade"><details class="cac-bloco guia-envio" data-ajuda="como" ${ajudaAberta.como ? "open" : ""}><summary><h3>${T`Como entrar no ranking`}</h3></summary>
+    <p>${T`O site lê o save do jogo aqui no navegador e envia só os abates. Não instala nada e não muda nada no jogo.`}</p><ol>
+    <li>${T`Crie a conta: só um apelido, sem e-mail e sem senha.`}</li>
+    <li>${T`Aperte <b>Windows + R</b>, cole este caminho e aperte Enter:`}<br><code>${esc(PASTA_SAVE)}</code> <button class="btn-papel" data-f="copiarTxt" data-txt="${esc(PASTA_SAVE)}">${T`Copiar`}</button></li>
+    <li>${T`Abra a pasta que começa com "steam" e arraste o <b>saveslot_0.sav</b> para esta página.`}</li>
+    <li>${T`Quando aparecer "Leitura automática ligada", deixe a página aberta e vá jogar. Ela pode ficar atrás do jogo: os abates novos sobem sozinhos quando o jogo salva.`}</li></ol>
+    <p>${conta ? `<button class="btn" data-f="ir" data-id="enviar">${T`Ir para Enviar`}</button>` : `<button class="btn" data-f="entrar">${T`Criar conta ou entrar`}</button>`}</p>
+    <p class="item-sub">${T`A leitura automática funciona no Chrome e no Edge. Em outro navegador, use "Escolher o save" na aba Enviar.`} ${T`Precisa do jogo de PC (Steam) e de um computador para enviar o save. Depois dá para ver tudo pelo celular.`}</p></details>${parouHtml()}</div>`;
 async function renderRanking() {
   const el = $("p-ranking"), r = rkRes;
   if (rkTopo()) return RK_TELAS[rkTopo().t]();
@@ -40,7 +63,7 @@ async function renderRanking() {
   const eu = conta && conta.apelido, k = CLASSES[rkClasse] ? rkClasse : "geral", lista = k === "geral" ? d.geral : d.classes[k];
   const lider = c => { const l = (c === "geral" ? d.geral : d.classes[c])[0]; return l && { apelido: l.apelido, valor: `${fmt(l.pontos)} pts` }; };
   const especies = d.especies.filter(x => k === "geral" || x.classe === k).sort(porNome);
-  el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${T`Ranking dos caçadores`}</h2><p>${T`Os melhores abates de cada um, lidos do save do jogo. Cada classe de caça tem o seu ranking.`}</p></header>
+  el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${T`Ranking dos caçadores`}</h2><p>${T`Os melhores abates de cada um, lidos do save do jogo. Cada classe de caça tem o seu ranking.`}</p></header>${ajudaHtml()}
     ${cartoesClasse(k, "rkClasse", lider, T`Todas as classes`)}
     <div class="rk-topo">${seletorReserva(rkRes, "rkFiltro")}</div>
     <div class="rk-grade"><section><h3>${k === "geral" ? T`Todas as classes` : CLASSES[k].nome}</h3><p class="item-sub">${k === "geral" ? T`A soma das quatro classes.` : CLASSES[k].txt}</p>${lista.length ? `<table class="relatorio"><thead><tr><th>#</th><th>${T`Caçador`}</th><th class="nr">${T`Pontos`}</th><th class="nr so-largo">${T`Platina`}</th><th class="nr so-largo">${T`Ouro`}</th><th class="nr so-largo">${T`Prata`}</th><th class="nr so-largo">${T`Bronze`}</th><th class="nr so-largo">${T`Espécies`}</th></tr></thead><tbody>
