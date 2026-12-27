@@ -8,8 +8,7 @@ import time
 
 import abates
 import envio
-import manejo
-import telas
+import leitura
 
 VERSAO = "1.0.0"
 ESPERA_S = 600
@@ -47,7 +46,6 @@ class Servico:
         self.cfg = ler_json(self._p("ajustes.json"), {})
         self.api = api or envio.Api(versao=VERSAO)
         self.api.token = self.conta.get("token")
-        self.base = telas.carregar_base()
         self.lidos, self.situacao, self.trava, self.espera = {}, "Procurando o save do jogo…", threading.Lock(), 0
 
     def _p(self, n):
@@ -112,6 +110,17 @@ class Servico:
                 finally:
                     gc.collect()                      # o save aberto ocupa ~55 MB
 
+    def _censo(self, carreira, local):
+        """O histórico do Manejo. Vale o que está no site, porque o envio pelo navegador também escreve lá; se o site ainda
+        não tem, vale o deste PC."""
+        try:
+            reg = self.api.pedir("GET", f"minha?carreira={carreira}&rota=censo")
+        except envio.Recusado as e:
+            if e.status != 404:
+                raise
+            return local
+        return reg if leitura.censo_valido(reg) and reg else local
+
     def _um(self, p, mt):
         ld = abates.ler_abates(p)
         if ld.erro == "gravando":
@@ -121,23 +130,17 @@ class Servico:
             self.lidos[p] = mt
             return
         n = "manejo_" + ld.carreira + ".json"
-        reg, pops = ler_json(self._p(n), {}), {}
-        try:
-            pops = manejo.populacoes(ld.raw, mt)
-            manejo.registrar(reg, pops, ld.abates)
-            gravar_json(self._p(n), reg)
-        except Exception as e:                        # a contagem do Manejo nunca segura o envio dos abates
-            print("manejo:", repr(e))
-        t = telas.Telas(ld.abates, self.base)
-        prontas = telas.limpo(t.todas() | t.da_reserva(ld.raw, reg, pops))
+        reg = self._censo(ld.carreira, ler_json(self._p(n), {}))
+        ranking, prontas, validos = leitura.montar(ld, mt, reg)
+        gravar_json(self._p(n), reg)
         ld.raw = None
         try:
-            r = envio.sincronizar(self.api, self.estado, ld.carreira, telas.limpo(t.para_ranking()), prontas)
+            r = envio.sincronizar(self.api, self.estado, ld.carreira, ranking, prontas)
         finally:
             gravar_json(self._p("enviado.json"), self.estado)
         self.lidos[p] = mt
         fora = self.estado[ld.carreira]["fora"] = self.estado[ld.carreira].get("fora", 0) + r["de_outra_conta"]
         gravar_json(self._p("enviado.json"), self.estado)
-        self.situacao = f"{len(t.validos()) - fora} abates no ranking · enviado às {time.strftime('%H:%M')}"
+        self.situacao = f"{validos - fora} abates no ranking · enviado às {time.strftime('%H:%M')}"
         if fora:
             self.situacao += f" · {fora} já estavam em outra conta"

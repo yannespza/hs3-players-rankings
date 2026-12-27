@@ -49,7 +49,7 @@ function manejoHtml(d) {
   const pot = det ? det.serie.filter(p => p[1] != null).map(p => [p[0], p[1]]) : [], tot = det ? det.serie.map(p => [p[0], p[3]]) : [];
   const nomes = x => x.slice(0, 5).map(e => `${e.n} ${esc(e.especie_nome.toLowerCase())}`).join(", ") + (x.length > 5 ? ` e mais ${x.slice(5).reduce((s, e) => s + e.n, 0)}` : "");
   return `${seletor}<div class="quadros mj-quadros">${quadro("Vivos", fmt(t.vivos))}${quadro("Bandos", fmt(t.bandos))}${quadro("Nasceram", fmt(t.novos))}${quadro("Morreram de velhice", fmt(t.velhice))}${quadro("Você abateu", fmt(t.abatidos))}</div>
-    <p class="item-sub">${m.desde ? `Nascimentos e velhice contados desde ${quando(m.desde)}: o save só mostra quem está vivo, então o leitor compara um save com o seguinte.` : ""} Aves e coelhos ficam de fora, porque o jogo não os guarda.</p>
+    <p class="item-sub">${m.desde ? `Nascimentos e velhice contados desde ${quando(m.desde)}: o save só mostra quem está vivo, então a contagem compara um save enviado com o seguinte.` : ""} Aves e coelhos ficam de fora, porque o jogo não os guarda.</p>
     ${anoHtml(m.ano, nome)}
     <div class="tabela-rola"><table class="tabela cz-tab"><thead><tr><th>Espécie</th><th class="nr">Vivos</th><th class="nr">Bandos</th><th class="nr">Nasceram</th><th class="nr">Velhice</th><th class="nr">Você<br>abateu</th><th class="nr">Idade<br>média</th><th class="nr">Potencial</th></tr></thead><tbody>${m.especies.map(linha).join("")}</tbody></table></div>
     ${det ? `<section class="cz-det" id="mj-det"><h3>${esc(det.nome)} · ${esc(nome)}</h3><div class="cz-grafs">${miniSerie(tot, "Vivos na reserva", v => fmt(Math.round(v)))}${miniSerie(pot, "Potencial médio dos vivos", v => num1(v * 100) + "%")}</div>

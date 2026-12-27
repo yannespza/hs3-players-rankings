@@ -6,3 +6,5 @@ __pycache__/
 leitor/build/
 leitor/dist/
 leitor/saida/
+public/lib/pyodide-*/
+public/leitura.json

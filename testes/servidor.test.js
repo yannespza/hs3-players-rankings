@@ -100,13 +100,10 @@ test("cada um só vê o seu; código de uso único; recuperar troca o token", as
   assert.equal(m.d.dono, "Edu");
   assert.match(m.h.get("cache-control"), /private/);
   assert.equal((await pedir("GET", "eu", { token: s })).d.carreiras.length, 1);
-  // a sessão do site só lê: não envia nem apaga
-  assert.equal((await mandar(s, [abate(91, 100)])).s, 401);
-  assert.equal((await pedir("POST", "apagar", { token: s })).s, 401);
   const n = (await pedir("POST", "recuperar", { corpo: { codigo: e.recuperacao } })).d;
   assert.equal(n.apelido, "Edu");
-  assert.equal((await pedir("GET", "eu", { token: e.token })).s, 401);
-  assert.equal((await pedir("GET", "eu", { token: s })).s, 401);
+  assert.equal((await pedir("GET", "eu", { token: e.token })).s, 401);       // o leitor antigo sai
+  assert.equal((await pedir("GET", "eu", { token: s })).s, 200);             // o site continua aberto
   assert.equal((await pedir("GET", g, { token: n.token })).d.dono, "Edu");
 });
 
@@ -266,4 +263,44 @@ test("melhor abate é o de maior medalha, não o de mais pontos (a fêmea tem ta
   assert.deepEqual(e.map(x => [x.apelido, x.pontos]), [["Medalha", 220], ["Outro", 280]]);
   const g = (await pedir("GET", "ranking")).d.geral.find(x => x.apelido === "Medalha");
   assert.deepEqual([g.ouros, g.bronzes, g.especies], [1, 0, 1]);                  // o geral e a página do caçador contam igual
+});
+
+test("conta só pelo site: cria, envia o save, guarda o histórico do manejo, volta com o código e apaga", async () => {
+  const C = "2026.11.09-10.00.00";
+  const c = (await pedir("POST", "entrar", { corpo: { apelido: "Só Site", aceite: 2 } })).d, s = c.sessao;
+  assert.match(s, /^[\w-]{40,}$/);
+  assert.equal((await mandar(s, [abate(101, 300)], C)).d.novos, 1);
+  const censo = { Colorado_BlockOut: { nascidos: 7 } };
+  assert.equal((await pedir("POST", `tela?carreira=${C}&rota=censo`, { token: s, bruto: gzipSync(JSON.stringify(censo)) })).s, 200);
+  assert.deepEqual((await pedir("GET", `minha?carreira=${C}&rota=censo`, { token: s })).d, censo);
+  assert.equal((await pedir("GET", `minha?carreira=${C}&rota=censo`, { token: (await entrar("Xereta")).token })).s, 404);
+  // outro aparelho: entra com o código de recuperação e o primeiro continua dentro
+  const v = await pedir("POST", "voltar", { corpo: { codigo: c.recuperacao.toLowerCase() } });
+  assert.deepEqual([v.s, v.d.apelido], [200, "Só Site"]);
+  assert.equal((await pedir("GET", "eu", { token: v.d.sessao })).d.carreiras[0].abates, 1);
+  assert.equal((await pedir("GET", "eu", { token: s })).s, 200);
+  assert.equal((await pedir("POST", "voltar", { corpo: { codigo: "AAAA-AAAA-AAAA-AAAA" } })).s, 404);
+  // código novo: o velho deixa de valer
+  const novo = (await pedir("POST", "nova_recuperacao", { token: s })).d.recuperacao;
+  assert.match(novo, /^(\w{4}-){3}\w{4}$/);
+  assert.equal((await pedir("POST", "voltar", { corpo: { codigo: c.recuperacao } })).s, 404);
+  assert.equal((await pedir("POST", "voltar", { corpo: { codigo: novo } })).s, 200);
+  assert.equal((await pedir("POST", "nova_recuperacao", {})).s, 401);
+  // a sessão cria o código para conectar outro aparelho e também apaga a conta
+  const { codigo } = (await pedir("POST", "codigo", { token: s })).d;
+  assert.equal((await pedir("POST", "trocar", { corpo: { codigo } })).s, 200);
+  assert.equal((await pedir("POST", "apagar", { token: v.d.sessao })).s, 200);
+  assert.equal((await pedir("GET", "eu", { token: s })).s, 401);
+  assert.equal((await q("select 1 from pr_abates where carreira = $1", [C])).length, 0);
+});
+
+test("sessão: renova a cada visita e guarda no máximo 10 aparelhos", async () => {
+  const c = (await pedir("POST", "entrar", { corpo: { apelido: "Aparelhos", aceite: 2 } })).d;
+  await q("update pr_sessoes set expira = now() + interval '3 days'");
+  assert.equal((await pedir("GET", "eu", { token: c.sessao })).s, 200);
+  const [{ dias }] = await q("select extract(day from s.expira - now())::int as dias from pr_sessoes s join pr_jogadores j on j.id = s.jogador where j.apelido = 'Aparelhos'");
+  assert.ok(dias >= 88, dias);
+  for (let i = 0; i < 11; i++) assert.equal((await pedir("POST", "voltar", { corpo: { codigo: c.recuperacao }, ip: "casa" + (i % 3) })).s, 200);
+  const [{ n }] = await q("select count(*)::int as n from pr_sessoes s join pr_jogadores j on j.id = s.jogador where j.apelido = 'Aparelhos'");
+  assert.equal(n, 10);
 });

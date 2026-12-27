@@ -16,11 +16,15 @@ class ApiFalsa:
     versao, token = "t", None
 
     def __init__(self):
-        self.pedidos, self.cai = [], None
+        self.pedidos, self.cai, self.censo = [], None, None
 
     def pedir(self, metodo, rota, corpo=None, bruto=None):
         if self.cai and rota.startswith(self.cai):
             raise envio.SemInternet("caiu")
+        if metodo == "GET":                              # o histórico do Manejo guardado no site
+            if self.censo is None:
+                raise envio.Recusado(404, "nada")
+            return copy.deepcopy(self.censo)
         self.pedidos.append((rota, corpo))
         return {"novos": len((corpo or {}).get("lista") or [])}
 
@@ -72,6 +76,22 @@ class Manejo(unittest.TestCase):
         self.assertNotIn("totais", reg["Texas_a"])
 
 
+class Censo(unittest.TestCase):
+    def test_vale_o_historico_do_site_e_na_falta_o_deste_pc(self):
+        with tempfile.TemporaryDirectory() as d:
+            api = ApiFalsa()
+            s = servico.Servico(d, d, api)
+            local = {"Texas_a": {"fotos": [], "eventos": [], "totais": {"x": {"novos": 1}}}}
+            self.assertEqual(s._censo("c", local), local)                      # o site ainda não tem
+            api.censo = {"Texas_a": {"fotos": [], "eventos": [], "totais": {"x": {"novos": 9}}}}
+            self.assertEqual(s._censo("c", local), api.censo)                  # o envio pelo navegador também escreve lá
+            api.censo = {"lixo": 1}
+            self.assertEqual(s._censo("c", local), local)
+            api.cai = "minha"
+            with self.assertRaises(envio.SemInternet):
+                s._censo("c", local)
+
+
 @unittest.skipUnless(SAVE, "sem HS3_SAVE_TESTE")
 class Inteiro(unittest.TestCase):
     def test_volta_completa(self):
@@ -90,7 +110,7 @@ class Inteiro(unittest.TestCase):
             s.conta = {"token": "x"}
             s.volta()
             self.assertEqual(sum(len(c["lista"]) for r, c in api.pedidos if r == "abates"), len(telas.Telas(__import__("abates").ler_abates(SAVE).abates).validos()))
-            n = len(api.pedidos)
+            n, pedidos = len(api.pedidos), list(api.pedidos)
             s.volta()
             self.assertEqual(len(api.pedidos), n)
             self.assertEqual(sorted(os.listdir(saves)), ["saveslot_0.sav"])
@@ -106,6 +126,7 @@ class Inteiro(unittest.TestCase):
                 s.volta()
                 s.volta()
                 self.assertEqual(len(vezes), tentativas, status)
+            self.assertIn("tela?carreira=2026.10.31-09.14.49&rota=censo", [r for r, c in pedidos])   # o histórico do Manejo também vai para o site
             m = [x for x in os.listdir(dados) if x.startswith("manejo_")]
             self.assertEqual(len(m), 1)
             reg = servico.ler_json(os.path.join(dados, m[0]), {})

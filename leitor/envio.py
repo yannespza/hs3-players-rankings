@@ -30,7 +30,10 @@ class Api:
             h["Authorization"] = "Bearer " + self.token
         try:
             with urllib.request.urlopen(urllib.request.Request(f"{self.site}/api/{rota}", data=dados, headers=h, method=metodo), timeout=40) as r:
-                return json.loads(r.read() or b"{}")
+                b = r.read()
+                if r.headers.get("Content-Encoding") == "gzip":       # as telas voltam comprimidas, como foram
+                    b = gzip.decompress(b)
+                return json.loads(b or b"{}")
         except urllib.error.HTTPError as e:
             try:
                 msg = json.loads(e.read()).get("erro")

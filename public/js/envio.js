@@ -1,0 +1,228 @@
+"use strict";
+// Conta e envio do save pelo site. O save é lido aqui no navegador (leitura.worker.mjs) e não sobe: só o resultado sobe.
+const PASTA_SAVE = "%LOCALAPPDATA%\\HS3\\Saved\\SaveGames", PASTA_LEITOR = "%LOCALAPPDATA%\\HS3PlayersRankings";
+const LEITOR_URL = "https://github.com/yannespza/hs3-players-rankings/releases/latest/download/HS3PlayersRankings-Setup.exe";
+let env = null;            // andamento do envio: { txt, parte (0 a 1), erro, feito }
+let censoAntigo = null;    // histórico do Manejo trazido do leitor instalado; entra no primeiro envio deste save
+
+// ------------------------------------------------ leitura no navegador
+let trabalhador = null, pedidoN = 0;
+const esperas = new Map();
+function trabalho(msg, transferir = []) {
+  if (!trabalhador) {
+    trabalhador = new Worker("/js/leitura.worker.mjs", { type: "module" });
+    trabalhador.onmessage = e => { const p = esperas.get(e.data.id); esperas.delete(e.data.id); if (p) e.data.erro ? p.nao(new Error(e.data.erro)) : p.sim(e.data); };
+    trabalhador.onerror = () => { esperas.forEach(p => p.nao(new Error("O navegador não conseguiu abrir a leitura."))); esperas.clear(); trabalhador = null; };
+  }
+  return new Promise((sim, nao) => { const id = ++pedidoN; esperas.set(id, { sim, nao }); trabalhador.postMessage({ ...msg, id }, transferir); });
+}
+const dorme = ms => new Promise(r => setTimeout(r, ms));
+function envPasso(txt, parte) { env = { txt, parte }; envDesenhar(); }
+function envDesenhar() {
+  const el = $("env-estado");
+  if (!el) return;
+  el.innerHTML = !env ? "" : env.erro ? `<p class="env-erro"><b>Não deu certo.</b> ${esc(env.erro)}</p>`
+    : env.feito ? `<div class="env-feito"><b>${fmt(env.feito.validos)} abates lidos do save.</b>
+        <span>${env.feito.novos ? `${fmt(env.feito.novos)} ${env.feito.novos === 1 ? "novo entrou" : "novos entraram"} no ranking.` : "Nenhum abate novo desde o último envio."}
+        ${env.feito.fora ? ` ${fmt(env.feito.fora)} já estavam em outra conta e não entraram.` : ""}${env.feito.recusados ? ` ${fmt(env.feito.recusados)} não passaram na conferência do site.` : ""}</span>
+        <span class="item-sub">O ranking mostra a mudança em até 2 minutos.${env.feito.avisos.includes("censo") ? " O histórico do leitor antigo não pôde ser lido e ficou de fora." : ""}</span>
+        <p><button class="btn" data-f="ir" data-id="meus">Ver minhas caçadas</button> <button class="btn-papel" data-f="ir" data-id="ranking">Ver o ranking</button></p></div>`
+      : `<p class="env-andando">${esc(env.txt)}</p><progress max="1" value="${env.parte}"></progress>`;
+  const b = $("env-escolher");
+  if (b) b.disabled = !!env && !env.erro && !env.feito;
+}
+
+async function enviarSave(arq) {
+  if (env && !env.erro && !env.feito) return;
+  try {
+    if (!conta) throw new Error("Entre na sua conta antes de enviar.");
+    if (!/\.sav$/i.test(arq.name) || /^(saveslotinfo|gamesettings|enhancedinputusersettings)\.sav$/i.test(arq.name) || arq.size < 20_000)
+      throw new Error("Esse não é o arquivo dos abates. O certo se chama saveslot_0.sav e é o maior da pasta.");
+    if (arq.size > 80_000_000) throw new Error("Esse arquivo é grande demais para ser um save do jogo.");
+    envPasso("Preparando a leitura. Na primeira vez leva alguns segundos.", 0.05);
+    const pronto = trabalho({ tipo: "preparar" });
+    while (Date.now() - arq.lastModified < 5000) { envPasso("O jogo acabou de gravar o save. Esperando ele terminar…", 0.08); await dorme(1000); }
+    let dados;
+    try { dados = await arq.arrayBuffer(); } catch { throw new Error("O jogo mexeu no save enquanto eu lia. Escolha o arquivo de novo."); }
+    await pronto;
+    envPasso("Lendo o save aqui no navegador…", 0.3);
+    const a = await trabalho({ tipo: "abrir", save: dados }, [dados]);
+    if (a.erro === "formato") throw new Error("Não reconheci este save. Se o jogo atualizou há pouco, o formato pode ter mudado: avise para a leitura ser ajustada.");
+    if (a.erro) throw new Error("Não consegui ler este arquivo. Confira se é o saveslot_0.sav; se o jogo está aberto, espere uns segundos e escolha de novo.");
+    // o histórico do Manejo fica guardado no site: a contagem continua de onde parou, em qualquer aparelho
+    let censo = null;
+    try { censo = JSON.stringify(await api("GET", `minha?carreira=${encodeURIComponent(a.carreira)}&rota=censo`)); }
+    catch (e) { if (e.status !== 404) throw e; censo = censoAntigo; }
+    envPasso("Montando as suas telas…", 0.45);
+    const r = await trabalho({ tipo: "montar", mtime: arq.lastModified / 1000, censo });
+    const feito = { validos: r.validos, novos: 0, fora: 0, recusados: 0, avisos: r.avisos };
+    for (let i = 0; i < r.ranking.length; i += 200) {
+      envPasso(`Enviando os abates (${Math.min(i + 200, r.ranking.length)} de ${r.ranking.length})…`, 0.5 + 0.2 * i / r.ranking.length);
+      const x = await api("POST", "abates", { carreira: r.carreira, lista: r.ranking.slice(i, i + 200), versao: "site" });
+      feito.novos += x.novos || 0; feito.fora += x.de_outra_conta || 0; feito.recusados += x.recusados || 0;
+    }
+    const nomes = Object.keys(r.telas), rotas = nomes.filter(t => t !== "censo").concat(nomes.includes("censo") ? ["censo"] : []);   // o histórico vai por último
+    for (const [i, rota] of rotas.entries()) {
+      envPasso("Enviando as suas telas…", 0.7 + 0.3 * i / rotas.length);
+      await apiTela(r.carreira, rota, r.telas[rota]);
+    }
+    censoAntigo = null;
+    Object.keys(minhas).forEach(k => delete minhas[k]);
+    rkDados = {}; histAbates = []; histFicha = null; meuSave = r.carreira;
+    await verConta().catch(() => {});
+    env = { feito };
+    if (document.body.dataset.aba === "enviar") renderEnviar();
+  } catch (e) {
+    env = { erro: e.message || "Tente de novo." };
+    conta ? envDesenhar() : renderEnviar();
+  }
+}
+async function apiTela(carreira, rota, bytes) {
+  let r;
+  try { r = await fetch(`/api/tela?carreira=${encodeURIComponent(carreira)}&rota=${rota}`, { method: "POST", body: bytes, headers: { Authorization: "Bearer " + sessao, "Content-Type": "application/octet-stream" } }); }
+  catch { throw new Error("Sem internet agora. Tente de novo daqui a pouco."); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || "O site não aceitou o envio.");
+}
+async function lerCensoAntigo(arq) {
+  try {
+    if (arq.size > 20_000_000) throw 0;
+    const v = JSON.parse(await arq.text());
+    if (!v || typeof v !== "object" || Array.isArray(v) || !Object.values(v).every(r => r && Array.isArray(r.fotos) && Array.isArray(r.eventos))) throw 0;
+    censoAntigo = JSON.stringify(v);
+    moAviso("Histórico pronto. Ele entra no próximo envio do save.", "ok");
+  } catch { censoAntigo = null; moAviso("Esse não é o histórico do leitor. O arquivo se chama manejo_ e termina em .json.", "erro"); }
+  renderEnviar();
+}
+document.addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if (e.target.id === "env-arq" && f) enviarSave(f);
+  if (e.target.id === "env-censo" && f) lerCensoAntigo(f);
+  if (e.target.id === "env-arq" || e.target.id === "env-censo") e.target.value = "";
+});
+// arrastar o save para a página
+for (const ev of ["dragover", "drop"]) document.addEventListener(ev, e => {
+  if (document.body.dataset.aba !== "enviar" || !conta || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault();
+  if (ev === "drop" && e.dataTransfer.files[0]) enviarSave(e.dataTransfer.files[0]);
+});
+async function copiar(txt) {
+  try { await navigator.clipboard.writeText(txt); moAviso("Copiado.", "ok"); } catch { moAviso("Não deu para copiar. Selecione o texto e copie.", "erro"); }
+}
+
+// ------------------------------------------------ conta
+const ACEITE = `Aceito que o meu apelido e os meus melhores abates apareçam no ranking, com a ficha de cada um (arma, tiros, vento e horário do jogo). O lugar no mapa e o arquivo do save não aparecem.`;
+function entrar() {
+  const m = moModal(`<header class="mo-jan-topo"><div><h3>Entrar no ranking</h3><small>Não precisa de e-mail nem de senha.</small></div>
+      <button class="mo-x" data-f="moFecharModal" aria-label="Fechar">✕</button></header>
+    <div class="mo-jan-corpo conta-jan">
+      <form id="f-criar"><h4>Primeira vez</h4>
+        <label for="apelido">Apelido que aparece no ranking</label>
+        <input id="apelido" maxlength="24" minlength="2" autocomplete="nickname" spellcheck="false" required>
+        <label class="conta-aceite"><input type="checkbox" id="aceite" required><span>${ACEITE}</span></label>
+        <button class="btn">Criar conta</button><p class="item-sub" id="erro-criar" role="alert"></p></form>
+      <form id="f-entrar"><h4>Já tenho conta</h4>
+        <label for="cod">Código de recuperação, ou o código de "Conectar outro aparelho"</label>
+        <div class="entrar-form"><input id="cod" placeholder="ABCD-2345" maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn sec">Entrar</button></div>
+        <p class="item-sub" id="erro-entrar" role="alert"></p></form></div>`);
+  m.querySelector("#f-criar").addEventListener("submit", async e => {
+    e.preventDefault();
+    const b = e.target.querySelector("button");
+    b.disabled = true;
+    try {
+      const c = await api("POST", "entrar", { apelido: $("apelido").value, aceite: 2 });
+      await abrirSessao(c.sessao);
+      ir("enviar");
+      mostrarRecuperacao(c.recuperacao, true);
+    } catch (x) { $("erro-criar").textContent = x.message; b.disabled = false; }
+  });
+  m.querySelector("#f-entrar").addEventListener("submit", async e => {
+    e.preventDefault();
+    try { await trocar($("cod").value); moFecharModal(); ir(conta.carreiras.length ? "meus" : "enviar"); } catch (x) { $("erro-entrar").textContent = x.message; }
+  });
+  $("apelido").focus();
+}
+async function abrirSessao(s) {
+  sessao = s;
+  guarda.pôr("hs3pr_sessao", sessao);
+  await verConta();
+}
+/** entra com o código curto de outro aparelho (8 letras) ou com o código de recuperação (16) */
+async function trocar(codigo) {
+  const limpo = String(codigo).replace(/[^a-z0-9]/gi, "");
+  await abrirSessao((await api("POST", limpo.length > 8 ? "voltar" : "trocar", { codigo })).sessao);
+}
+function mostrarRecuperacao(cod, nova) {
+  moModal(`<header class="mo-jan-topo"><div><h3>${nova ? "Conta criada. Guarde este código" : "Seu novo código de recuperação"}</h3></div></header>
+    <div class="mo-jan-corpo conta-jan"><p class="conta-codigo" id="rec-cod">${esc(cod)}</p>
+      <p>É a chave da sua conta. Com ele você entra em outro navegador, no celular ou depois de limpar o histórico. Não dá para ver este código de novo, e sem ele não há como recuperar a conta.</p>
+      <p class="item-sub">Anote num lugar seguro e não mostre a ninguém.${nova ? "" : " O código antigo deixou de valer."}</p></div>
+    <footer class="mo-jan-rodape"><button class="btn sec" data-f="copiarRec">Copiar</button> <button class="btn" data-f="moFecharModal">Já guardei</button></footer>`);
+}
+async function conectarAparelho() {
+  try {
+    const c = await api("POST", "codigo", {});
+    moModal(`<header class="mo-jan-topo"><div><h3>Conectar outro aparelho</h3></div><button class="mo-x" data-f="moFecharModal" aria-label="Fechar">✕</button></header>
+      <div class="mo-jan-corpo conta-jan"><p>No celular ou no outro computador, abra <b>${esc(location.host)}</b>, toque em "Entrar" e digite em "Já tenho conta":</p>
+        <p class="conta-codigo">${esc(c.codigo)}</p><p class="item-sub">Vale ${c.minutos} minutos e serve uma vez. O outro aparelho fica conectado por 90 dias.</p></div>`);
+  } catch (e) { moAviso(e.message, "erro"); }
+}
+const novaRecuperacao = () => confirmar("Criar um código de recuperação novo? O antigo deixa de valer.", "Criar código", async () => mostrarRecuperacao((await api("POST", "nova_recuperacao", {})).recuperacao, false));
+const apagarConta = () => confirmar("Apagar a sua conta e tudo o que você enviou (abates, telas e desafios)? Não dá para desfazer. O save do jogo não muda.", "Apagar tudo", async () => {
+  await api("POST", "apagar", {});
+  sessao = null;
+  await desconectar();
+  moAviso("Conta apagada.", "ok");
+});
+
+// ------------------------------------------------ página
+function renderEnviar() {
+  const vista = `<section class="cac-bloco"><h3>O que fica à vista</h3><ul>
+      <li><b>Todos veem:</b> o seu apelido, os desafios que você cria e o seu melhor abate de cada espécie, com a ficha completa (arma, cada tiro, distância, órgãos, vento, horário do jogo e nota da caçada).${conta ? ` <br>A ficha completa está <b>${conta.ficha_publica ? "aberta" : "fechada"}</b>. <button class="btn-papel" data-f="fichaPublica" data-valor="${conta.ficha_publica ? 0 : 1}">${conta.ficha_publica ? "Fechar para os outros" : "Abrir para todos"}</button>` : ""}</li>
+      <li><b>Só você vê:</b> a lista completa dos seus abates, o lugar deles no mapa, o Manejo, o Jornal e a Linha do tempo.</li>
+      <li><b>Nunca sai do seu computador:</b> o arquivo do save, o seu nome e o seu número da Steam.</li></ul></section>`;
+  const leitor = `<section class="cac-bloco"><h3>Envio automático (opcional)</h3>
+      <p>Quem não quer enviar o save a cada jogada pode usar o leitor: um programa pequeno para Windows que fica aberto e envia sozinho sempre que o jogo salva. Ele só lê o save: não é mod e não muda nada no jogo.</p>
+      <a class="btn sec" href="${LEITOR_URL}">Baixar o leitor para Windows</a>
+      <ul><li><b>Aviso sincero:</b> é um programa novo e sem assinatura paga. O Windows avisa que não o conhece (clique em "Mais informações" e em "Executar assim mesmo") e alguns antivírus desconfiam de programas assim. Se isso incomodar, fique no envio pelo site, que não instala nada.</li>
+      <li><b>Conta criada aqui no site:</b> no leitor, escolha "Já tenho conta" e digite o código de recuperação.</li>
+      <li><b>Para tirar do PC:</b> no menu Iniciar, abra "Desinstalar HS3 Player's Rankings", ou use o botão "Desinstalar" dentro do leitor. Sai o programa e tudo o que ele guardou; a sua conta no site continua.</li>
+      <li>O código é aberto: <a href="https://github.com/yannespza/hs3-players-rankings" rel="noopener">veja no GitHub</a>.</li></ul></section>`;
+  const consoles = `<section class="cac-bloco"><h3>PlayStation e Xbox</h3><p>Os consoles não dão acesso ao arquivo do save, então por enquanto o ranking é só do jogo de PC.</p></section>`;
+  if (!conta) {
+    $("p-enviar").innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>Entre no ranking</h2><p>Sem instalar nada: o site lê o seu save aqui no navegador e envia só os abates.</p></header>
+      <div class="leitor"><section class="cac-bloco"><h3>Como funciona</h3><ol>
+        <li>Crie a conta: só um apelido, sem e-mail e sem senha.</li>
+        <li>Escolha o arquivo do save do Hunting Simulator 3 no seu computador.</li>
+        <li>Pronto: seus abates entram no ranking e você ganha as suas telas (Caçadas, Manejo, Mapa e Jornal).</li></ol>
+        <p><button class="btn" data-f="entrar">Criar conta ou entrar</button></p>
+        <p class="item-sub">Precisa do jogo de PC (Steam) e de um computador para enviar o save. Depois dá para ver tudo pelo celular.</p></section>
+      ${vista}${leitor}${consoles}</div></div>`;
+    return;
+  }
+  const ultimos = conta.carreiras.map(c => `<li>${nomeSave(c.carreira)}: <b>${fmt(c.abates)} abates</b>, enviado em ${new Date(c.atualizado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</li>`).join("");
+  $("p-enviar").innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>Enviar o save</h2><p>O site lê o save aqui no navegador e envia só os abates. O arquivo não sai do seu computador e nada é instalado.</p></header>
+    <div class="leitor">${conta.bloqueado ? `<p class="vazio">A sua conta está bloqueada no ranking pela moderação.</p>` : ""}
+    <section class="cac-bloco env"><h3>${conta.carreiras.length ? "Enviar de novo" : "Primeiro envio"}</h3>
+      <input type="file" id="env-arq" accept=".sav" hidden>
+      <button class="btn env-botao" id="env-escolher" data-f="envEscolher">Escolher o save</button> <span class="item-sub">ou arraste o arquivo para esta página</span>
+      <div id="env-estado" role="status" aria-live="polite"></div>
+      <h4>Onde fica o save</h4><ol>
+        <li>Clique em "Escolher o save".</li>
+        <li>Na janela que abrir, cole este caminho no campo "Nome" e aperte Enter:<br><code class="env-caminho">${esc(PASTA_SAVE)}</code> <button class="btn-papel" data-f="copiarTxt" data-txt="${esc(PASTA_SAVE)}">Copiar</button></li>
+        <li>Abra a pasta que começa com "steam" e escolha <b>saveslot_0.sav</b>.</li></ol>
+      <p class="item-sub">Da segunda vez em diante a janela já abre nessa pasta. Envie de novo depois de jogar: abate novo só entra com um envio, e nos desafios vale o que chegar até 48 horas depois do fim.</p>
+      ${ultimos ? `<h4>O que já chegou</h4><ul>${ultimos}</ul>` : ""}</section>
+    <section class="cac-bloco"><h3>Sua conta</h3><p>Você entrou como <b>${esc(conta.apelido)}</b>.</p>
+      <p class="env-botoes"><button class="btn-papel" data-f="conectarAparelho">Conectar outro aparelho</button> <button class="btn-papel" data-f="novaRecuperacao">Novo código de recuperação</button> <button class="btn-papel" data-f="desconectar">Sair deste aparelho</button></p>
+      <p class="item-sub">Para ver pelo celular, use "Conectar outro aparelho". O código de recuperação é a chave da conta: quem perde o código e sai de todos os aparelhos perde a conta.</p></section>
+    ${vista}
+    <section class="cac-bloco"><h3>Usava o leitor instalado?</h3>
+      <p>O Manejo conta nascimentos e mortes de velhice comparando um save com o seguinte. Para não recomeçar do zero, traga o histórico que o leitor guardou. Só precisa uma vez, antes do primeiro envio por aqui.</p>
+      <input type="file" id="env-censo" accept=".json" hidden>
+      <p><button class="btn-papel" data-f="envCenso">Escolher o histórico</button> ${censoAntigo ? "<b>Histórico pronto: entra no próximo envio.</b>" : ""}</p>
+      <p class="item-sub">Na janela, cole <code>${esc(PASTA_LEITOR)}</code> <button class="btn-papel" data-f="copiarTxt" data-txt="${esc(PASTA_LEITOR)}">Copiar</button> e escolha o arquivo que começa com "manejo_". Quem atualizou o leitor para a versão 1.0.9 ou mais nova não precisa disso: ele mesmo envia o histórico.</p></section>
+    ${leitor}${consoles}
+    <section class="cac-bloco"><h3>Sair do ranking</h3><p>Apaga a conta e tudo o que foi enviado. O save do jogo não muda.</p>
+      <p><button class="btn-papel perigo" data-f="apagarConta">Apagar minha conta e meus dados</button></p></section></div></div>`;
+  envDesenhar();
+}

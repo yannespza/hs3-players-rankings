@@ -6,11 +6,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "node banco/migrar.mjs",
+    "build": "node banco/migrar.mjs && node ferramentas/pacote.mjs",
     "test": "node --test testes/*.test.js"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.8",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pyodide": "^314.0.8"
   }
 }

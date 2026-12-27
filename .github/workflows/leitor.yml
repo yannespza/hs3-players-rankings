@@ -19,7 +19,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s testes -t .
       - run: echo "VERSAO = \"$VERSAO\"" > versao.py
-      - run: pyinstaller --noconfirm --onedir --windowed --name HS3PlayersRankings --icon icone.ico --add-data "base;base" --add-data "icone.png;." --add-data "icone.ico;." --hidden-import pystray._win32 --hidden-import versao main.py
+      - run: python versao_win.py "$VERSAO" > versao_win.txt
+      - run: pyinstaller --noconfirm --onedir --windowed --name HS3PlayersRankings --icon icone.ico --add-data "base;base" --add-data "icone.png;." --add-data "icone.ico;." --hidden-import pystray._win32 --hidden-import versao --version-file versao_win.txt main.py
       - name: Conferir se abre
         shell: pwsh
         run: |
@@ -45,7 +46,13 @@ jobs:
           if (Get-Process HS3PlayersRankings -ErrorAction SilentlyContinue) { throw "o leitor antigo continuou aberto" }
           $p = Start-Process $exe -ArgumentList "--teste" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "a versao nova nao abre" }
+          $atalho = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Desinstalar HS3 Player's Rankings.lnk"
+          $dados = "$env:LOCALAPPDATA\HS3PlayersRankings"
+          if (!(Test-Path $atalho)) { throw "faltou o atalho de desinstalar" }
+          New-Item -ItemType Directory -Force $dados | Out-Null; Set-Content "$dados\ajustes.json" "{}"
           Start-Process "$env:LOCALAPPDATA\Programs\HS3PlayersRankings\unins000.exe" -ArgumentList "/VERYSILENT" -Wait; Start-Sleep 3
           if (Test-Path $exe) { throw "sobrou depois de desinstalar" }
+          if (Test-Path $dados) { throw "sobraram os dados do leitor" }
+          if (Test-Path $atalho) { throw "sobrou o atalho" }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "v$VERSAO" saida/HS3PlayersRankings-Setup.exe --title "Leitor $VERSAO" --notes "Leitor do HS3 Player's Rankings. Só lê o save; não muda nada no jogo." --latest

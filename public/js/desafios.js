@@ -18,9 +18,9 @@ async function renderDesafios() {
   const ab = l.filter(d => d.aberto), en = l.filter(d => !d.aberto);
   const esps = Object.entries(BASE.especies).filter(([, e]) => e.reservas.length).sort((a, b) => a[1].nome.localeCompare(b[1].nome, "pt-BR"));
   const armas = Object.entries(BASE.itens).filter(([k, i]) => /^ID_/.test(k) && i.nome).sort((a, b) => a[1].nome.localeCompare(b[1].nome, "pt-BR"));
-  el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>Desafios</h2><p>Cace o que o desafio pede. Seu abate entra sozinho quando o leitor envia.</p></header>
+  el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>Desafios</h2><p>Cace o que o desafio pede. Seu abate entra quando você envia o save.</p></header>
     <div class="cac-grade"><section class="cac-bloco largo">${ab.map(desafioHtml).join("") || `<p class="vazio">Nenhum desafio aberto.</p>`}</section>
-    <section class="cac-bloco largo"><h3>Criar um desafio</h3>${!conta ? `<p>Entre com o código do leitor para criar o seu.</p><button class="btn" data-f="entrar">Entrar</button>` : !desForm ? `<button class="btn" data-f="desafioNovo">Criar desafio</button>` : `<form id="f-desafio" class="desafio-form">
+    <section class="cac-bloco largo"><h3>Criar um desafio</h3>${!conta ? `<p>Entre na sua conta para criar o seu.</p><button class="btn" data-f="entrar">Entrar</button>` : !desForm ? `<button class="btn" data-f="desafioNovo">Criar desafio</button>` : `<form id="f-desafio" class="desafio-form">
       <label>Espécie <select name="especie">${esps.map(([t, e]) => `<option value="${esc(t)}">${esc(e.nome)} (${e.reservas.map(nomeMapa).join(", ")})</option>`).join("")}</select></label>
       <label>Vale <select name="metrica">${Object.entries(METRICAS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
       <label>Sexo <select name="sexo"><option value="">qualquer</option><option value="0">macho</option><option value="1">fêmea</option></select></label>

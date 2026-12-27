@@ -127,6 +127,7 @@ class Janela:
             w.destroy()
         self.sit = None
         (self.tela_conta if self.s.conta.get("token") else self.tela_entrada)()
+        self.elo("Desinstalar o leitor", self.desinstalar, FRACO)
         self.ajustar()
 
     def ajustar(self):
@@ -178,8 +179,12 @@ class Janela:
         tk.Button(linha, text="Mostrar", command=ver, relief="flat", bg="#d8c69d", fg=TINTA, padx=10).pack(side="left", padx=(6, 0))
         if self.nova:
             self.botao(f"Baixar a versão {self.nova}", lambda: webbrowser.open(f"https://github.com/{REPO}/releases/latest"))
-        tk.Button(self.corpo, text="Sair do ranking e apagar meus dados", command=self.apagar, relief="flat", bg=PAPEL, fg="#8a2b16", cursor="hand2",
-                  activebackground=PAPEL, font=("Segoe UI", 9, "underline")).pack(side="bottom", pady=(10, 0))
+        self.elo("Sair do ranking e apagar meus dados", self.apagar, "#8a2b16")
+
+    def elo(self, texto, comando, cor):
+        """Um atalho discreto no pé da janela."""
+        tk.Button(self.corpo, text=texto, command=comando, relief="flat", bg=PAPEL, fg=cor, cursor="hand2", bd=0,
+                  activebackground=PAPEL, font=("Segoe UI", 9, "underline")).pack(side="bottom", pady=(4 if self.aperto else 8, 0))
 
     # ---------------------------------------------------------------- ações (rede fora da janela)
     def fazer(self, f, ok=None):
@@ -228,6 +233,14 @@ class Janela:
         servico.gravar_json(self.s._p("ajustes.json"), self.s.cfg)
         self.acorda.set()
         self.desenhar()
+
+    def desinstalar(self):
+        """Abre o desinstalador, que pergunta antes e fecha o leitor sozinho."""
+        un = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "unins000.exe")
+        if os.path.exists(un):
+            os.startfile(un)
+        else:
+            messagebox.showinfo(NOME, "Para desinstalar, abra as Configurações do Windows, vá em Aplicativos e procure HS3 Player's Rankings.", parent=self.r)
 
     def apagar(self):
         if messagebox.askyesno(NOME, "Apagar a sua conta, os seus abates e a sua posição no ranking? Não dá para desfazer.\n\nO seu save não muda.",
