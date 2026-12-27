@@ -254,3 +254,16 @@ test("ficha pública: só do melhor abate, só com o aceite novo, e sem nada que
   assert.deepEqual([c.apelido, c.linhas.length, c.linhas[0].pontos], ["Ficha", 1, 380]);
   assert.equal((await pedir("GET", "cacador?apelido=ninguem")).s, 404);
 });
+
+test("melhor abate é o de maior medalha, não o de mais pontos (a fêmea tem tabela própria)", async () => {
+  const C = "2026.11.07-10.00.00", j = await entrar("Medalha"), o = await entrar("Outro");
+  assert.deepEqual([medalha(ELK, 0, 250), medalha(ELK, 1, 220)], [1, 3]);        // macho com mais pontos é bronze; fêmea com menos é ouro
+  await mandar(j.token, [abate(81, 250), abate(82, 220, { sexo: 1 })], C);
+  await mandar(o.token, [abate(83, 280)], "2026.11.08-10.00.00");                 // macho prata, com mais pontos que os dois
+  const c = (await pedir("GET", "cacador?apelido=Medalha")).d.linhas;
+  assert.deepEqual(c.map(x => [x.pontos, x.medalha]), [[220, 3]]);
+  const e = (await pedir("GET", "especie?tag=" + ELK)).d.linhas.filter(x => ["Medalha", "Outro"].includes(x.apelido));
+  assert.deepEqual(e.map(x => [x.apelido, x.pontos]), [["Medalha", 220], ["Outro", 280]]);
+  const g = (await pedir("GET", "ranking")).d.geral.find(x => x.apelido === "Medalha");
+  assert.deepEqual([g.ouros, g.bronzes, g.especies], [1, 0, 1]);                  // o geral e a página do caçador contam igual
+});
