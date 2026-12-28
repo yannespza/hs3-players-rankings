@@ -227,12 +227,30 @@ button.ficha-l:hover { background: var(--papel-3); }
 .con-ok { color: #2f6b2f; }
 body.noite .con-ok { color: #8fd08f; }
 .env-aqui { margin-top: 10px; } .env-aqui summary { cursor: pointer; font-size: 13px; color: var(--liquen); }
-/* as 3 vagas de cada espécie */
-.vagas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 2px 0; }
-.vaga { font: 700 11px var(--cond); letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 10px; border: 1.5px dashed var(--linha-2, currentColor); color: var(--liquen); white-space: nowrap; }
-.vaga.bronze, .vaga.prata, .vaga.ouro, .vaga.platina { border: 1.5px solid currentColor; }
-.vaga.bronze { color: var(--med-bronze); } .vaga.prata { color: var(--med-prata); } .vaga.ouro { color: var(--med-ouro); } .vaga.platina { color: var(--med-platina); }
-.vagas > strong { font: 700 15px var(--cond); color: var(--tinta); }
+/* os 3 abates que somam em cada espécie */
+.valores { display: inline-flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
+.valor { font: 700 11px var(--cond); letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 10px; border: 1.5px solid currentColor; white-space: nowrap; }
+.valor.bronze, .tres .bronze .tres-med, .pede .bronze { color: var(--med-bronze); } .valor.prata, .tres .prata .tres-med, .pede .prata { color: var(--med-prata); }
+.valor.ouro, .tres .ouro .tres-med, .pede .ouro { color: var(--med-ouro); } .valor.platina, .tres .platina .tres-med, .pede .platina { color: var(--med-platina); }
+.blocos3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; align-items: start; }
+.bloco3 { background: var(--papel-2); border: 2px solid var(--tinta); border-radius: 6px; padding: 10px 14px 8px; }
+.bloco3.placar-eu { border-color: var(--ferrugem); }
+.bloco3 header { display: flex; align-items: center; gap: 10px; }
+.bloco3 h4 { margin: 0; min-width: 0; flex: 1; font: 700 17px/1.2 var(--cond); overflow-wrap: anywhere; } .bloco3 h4 small { display: block; font: 400 12px var(--corpo); color: var(--liquen); }
+.bloco3 .rk-nome { text-align: left; }
+.bloco3-pos { font: 700 20px var(--cond); color: var(--liquen); }
+.bloco3-pts { white-space: nowrap; font: 500 13px var(--cond); } .bloco3-pts strong { font-size: 26px; color: var(--ferrugem); }
+.tres { list-style: none; margin: 8px 0 0; padding: 0; max-width: 460px; }
+.regras .tres { padding: 0; gap: 0; display: block; }
+.tres li { display: grid; grid-template-columns: 66px 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px dashed var(--linha-2); font-size: 14px; }
+.tres-med { font: 700 13px var(--cond); text-transform: uppercase; letter-spacing: .05em; }
+.tres li > strong { font: 700 17px var(--cond); }
+.tres small { display: block; font-size: 12px; color: var(--liquen); }
+.tres .falta { color: var(--liquen); font-style: italic; } .tres .falta strong { font-weight: 400; }
+.bloco3 footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed var(--linha-2); padding-top: 6px; }
+.bloco3 .rk-den { font-size: 12.5px; }
+.pede { margin: 18px 0 0; border-collapse: collapse; font-size: 13px; } .pede caption { text-align: left; font: 700 14px var(--cond); text-transform: uppercase; letter-spacing: .06em; padding-bottom: 4px; }
+.pede th, .pede td { padding: 5px 12px 5px 0; text-align: left; border-top: 1px solid var(--linha-2); } .pede thead th, .pede thead td { border-top: 0; font: 700 13px var(--cond); }
 .regra-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 14px; padding: 10px 14px; border-left: 4px solid var(--ferrugem); background: var(--papel-2, rgba(0, 0, 0, .05)); border-radius: 4px; }
 .regra-faixa p { margin: 0; }
 .regras h4 { margin: 16px 0 6px; font: 700 13px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; }

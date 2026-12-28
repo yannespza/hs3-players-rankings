@@ -267,29 +267,34 @@ test("melhor abate é o de maior medalha, não o de mais pontos (a fêmea tem ta
   assert.deepEqual([g.ouros, g.bronzes, g.especies], [1, 1, 1]);                  // o geral e a página do caçador contam igual
 });
 
-test("3 vagas por espécie: valem os 3 melhores, o quarto fica de fora e as medalhas batem com os pontos", async () => {
+test("somam os 3 melhores de cada espécie, o quarto fica de fora e as medalhas batem com os pontos", async () => {
   const C = "2026.11.12-10.00.00", j = await entrar("Três Vagas"), Q = "Animals.Types.Bird.Quail", RT = "Animals.Types.Bird.Turkey.RioGrande";
   assert.deepEqual([medalha(ELK, 0, 470), medalha(ELK, 0, 400), medalha(ELK, 0, 250)], [4, 3, 1]);
   await mandar(j.token, [abate(91, 250), abate(92, 480), abate(93, 400), abate(94, 470), abate(95, 260), abate(96, 80, { especie: Q })], C);
   const eu = async () => { const d = (await pedir("GET", "ranking")).d; return [d.geral, d.classes.grandes].map(l => l.find(x => x.apelido === "Três Vagas")); };
   let [g, gr] = await eu();
   assert.deepEqual([gr.pontos, gr.platinas, gr.ouros, gr.bronzes, gr.especies], [20, 2, 1, 0, 1]);
-  const pts = v => v.reduce((s, m) => s + [0, 1, 2, 4, 8][m], 0), cac = async () => (await pedir("GET", "cacador?apelido=" + encodeURIComponent("Três Vagas"))).d.linhas;
+  const pts = v => v.reduce((s, a) => s + [0, 1, 2, 4, 8][a.m], 0), med = v => v.map(a => a.m), cac = async () => (await pedir("GET", "cacador?apelido=" + encodeURIComponent("Três Vagas"))).d.linhas;
   let c = await cac();
-  assert.deepEqual(c.find(x => x.especie === ELK).vagas, [4, 4, 3]);
+  assert.deepEqual(c.find(x => x.especie === ELK).tres, [{ m: 4, p: 480, s: 0 }, { m: 4, p: 470, s: 0 }, { m: 3, p: 400, s: 0 }]);
   assert.equal(c.length, 2);
-  assert.equal(c.reduce((s, x) => s + pts(x.vagas), 0), g.pontos);                // a soma das vagas à vista é o que o ranking mostra
-  assert.deepEqual((await pedir("GET", "especie?tag=" + ELK)).d.linhas.find(x => x.apelido === "Três Vagas").vagas, [4, 4, 3]);
+  assert.equal(c.reduce((s, x) => s + pts(x.tres), 0), g.pontos);                // a soma das vagas à vista é o que o ranking mostra
+  assert.deepEqual(med((await pedir("GET", "especie?tag=" + ELK)).d.linhas.find(x => x.apelido === "Três Vagas").tres), [4, 4, 3]);
+  // na página da espécie manda a soma, não o melhor troféu: um só de platina fica atrás de três bons
+  const so = await entrar("Um Só");
+  await mandar(so.token, [abate(97, 505)], "2026.11.13-10.00.00");
+  const ordem = (await pedir("GET", "especie?tag=" + ELK)).d.linhas.map(x => x.apelido);
+  assert.ok(ordem.indexOf("Três Vagas") < ordem.indexOf("Um Só"));
   // espécie que vive nas duas reservas: as mesmas 3 vagas; com o filtro, só as da reserva
   await mandar(j.token, [1, 2, 3, 4].map(n => abate(100 + n, 60, { especie: RT, reserva: n < 3 ? "Texas_a" : "Colorado_BlockOut" })), C);
   c = await cac(); [g] = await eu();
   assert.equal(c.filter(x => x.especie === RT).length, 1);
-  assert.equal(c.find(x => x.especie === RT).vagas.length, 3);
-  assert.equal(c.reduce((s, x) => s + pts(x.vagas), 0), g.pontos);
-  assert.equal((await pedir("GET", `especie?tag=${RT}&reserva=Texas_a`)).d.linhas.find(x => x.apelido === "Três Vagas").vagas.length, 2);
+  assert.equal(c.find(x => x.especie === RT).tres.length, 3);
+  assert.equal(c.reduce((s, x) => s + pts(x.tres), 0), g.pontos);
+  assert.equal((await pedir("GET", `especie?tag=${RT}&reserva=Texas_a`)).d.linhas.find(x => x.apelido === "Três Vagas").tres.length, 2);
   // abate escondido pela moderação libera a vaga
   await q("update pr_abates set oculto = true where identificador = 92 and carreira = $1", [C]);
-  assert.deepEqual((await cac()).find(x => x.especie === ELK).vagas, [4, 3, 1]);
+  assert.deepEqual(med((await cac()).find(x => x.especie === ELK).tres), [4, 3, 1]);
 });
 
 test("ligar aparelhos: o código avisa quando foi usado, a mesma conta não ganha sessão nova e trocar de conta pede confirmação", async () => {

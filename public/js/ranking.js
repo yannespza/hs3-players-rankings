@@ -12,26 +12,41 @@ const cartoesClasse = (atual, f, lider, extra, antes) => { const l1 = Object.ent
   return `<div class="cl-grade" role="group" aria-label="${T`Classe de caça`}">${(antes ? [...l2, ...l1] : [...l1, ...l2]).map(([k, n, ic]) => {
   const l = lider(k);
   return `<button class="cl-cartao ${k === atual ? "ativo" : ""}" aria-pressed="${k === atual}" data-f="${f}" data-id="${k}">${ic}<span class="cl-txt"><b>${n}</b><small>${l ? `${esc(l.apelido)}<em>${l.valor}</em>` : T`ninguém ainda`}</small></span></button>`; }).join("")}</div>`; };
-// a regra do ranking: cada espécie tem 3 vagas e valem os 3 melhores abates dela (a conta é do servidor)
-const VAGAS = 3, PTS = { 1: 1, 2: 2, 3: 4, 4: 8 };
-const ptsVagas = v => (v || []).reduce((s, m) => s + PTS[m], 0);
-const vagasHtml = v => `<span class="vagas">${Array.from({ length: VAGAS }, (_, i) => v && v[i] ? `<span class="vaga ${MED_N[v[i]]}">${MED_NOMES[MED_N[v[i]]]} <b>${PTS[v[i]]}</b></span>` : `<span class="vaga">${T`vaga`}</span>`).join("")}<strong>= ${ptsVagas(v)}</strong></span>`;
-const medalhasPts = () => `<span class="vagas">${[4, 3, 2, 1].map(m => `<span class="vaga ${MED_N[m]}">${MED_NOMES[MED_N[m]]} <b>${PTS[m]}</b></span>`).join("")}</span>`;
+// A regra: o jogo dá o troféu, o troféu dá a medalha, a medalha dá os pontos, e somam os 3 melhores abates de cada espécie (a conta é do servidor).
+// Na tela, "troféu" é sempre o número do jogo e "pontos" é sempre o do ranking.
+const SOMAM = 3, PTS = { 1: 1, 2: 2, 3: 4, 4: 8 };
+const ptsDe = l => (l || []).reduce((s, a) => s + PTS[a.m], 0);
+/** os 3 abates que somam, um por linha: medalha, troféu e quanto cada um vale. `extra` é o texto que vai sob o melhor */
+const tresHtml = (l, extra) => `<ol class="tres">${Array.from({ length: SOMAM }, (_, i) => { const a = (l || [])[i];
+  return a ? `<li class="${MED_N[a.m]}"><b class="tres-med">${MED_NOMES[MED_N[a.m]]}</b><span>${sexoN(a.s)}, ${T`troféu ${num1(a.p)}`}${extra && !i ? `<small>${extra}</small>` : ""}</span><strong>+${PTS[a.m]}</strong></li>`
+    : `<li class="falta"><b class="tres-med">–</b><span>${T`falta um abate`}</span><strong>0</strong></li>`; }).join("")}</ol>`;
+const medalhasPts = () => `<span class="valores">${[4, 3, 2, 1].map(m => `<span class="valor ${MED_N[m]}">${MED_NOMES[MED_N[m]]} <b>${PTS[m]}</b></span>`).join("")}</span>`;
+/** o bloco de uma espécie ou de um caçador: nome, total de pontos e os 3 abates que dão esse total */
+const blocoTres = (x, { nome, pos, eu, den, topo = "" }) => `<article class="bloco3 ${eu ? "placar-eu" : ""}"><header>${pos ? `<span class="bloco3-pos">${pos}${idioma === "en" ? "" : "º"}</span>` : ""}${topo}<h4>${nome}</h4><span class="bloco3-pts"><strong>${fmt(ptsDe(x.tres))}</strong> ${ptsDe(x.tres) === 1 ? T`ponto` : T`pontos`}</span></header>
+    ${tresHtml(x.tres, tiroTxt(x))}
+    <footer><button class="btn-papel" data-f="rkFicha" data-id="${esc(x.codigo)}">${T`Ver a ficha do melhor`}</button>${den ? `<button class="rk-den" data-f="denunciar" data-codigo="${esc(x.codigo)}" data-apelido="${esc(x.apelido)}">⚑ ${T`Denunciar`}</button>` : ""}</footer></article>`;
+/** quanto de troféu cada medalha pede nesta espécie */
+function tabelaMedalhas(e) {
+  if (!e.macho) return "";
+  const igual = !e.femea || e.femea.join() === e.macho.join(), linha = (n, f) => `<tr><th>${n}</th>${f.map(v => `<td>${num1(v)}</td>`).join("")}</tr>`;
+  return `<table class="pede"><caption>${T`Troféu mínimo de cada medalha`}</caption><thead><tr><td></td>${[1, 2, 3, 4].map(m => `<th class="${MED_N[m]}">${MED_NOMES[MED_N[m]]}</th>`).join("")}</tr></thead><tbody>${igual ? linha(T`Todos`, e.macho) : linha(T`Macho`, e.macho) + linha(T`Fêmea`, e.femea)}</tbody></table>`;
+}
 function rkRegras() {
   moModal(`<header class="mo-jan-topo"><div><h3>${T`Regras do ranking`}</h3></div><button class="mo-x" data-f="moFecharModal" aria-label="${T`Fechar`}">✕</button></header>
-    <div class="mo-jan-corpo regras"><p><b>${T`Cada espécie tem 3 vagas. Valem os seus 3 melhores abates dela.`}</b></p>
-      <h4>${T`Quanto vale cada medalha`}</h4>${medalhasPts()}
-      <h4>${T`Exemplo`}</h4><p>${T`Três platinas de veado-de-cauda-branca:`}</p>${vagasHtml([4, 4, 4])}
-      <p>${T`Uma prata de raposa-vermelha, com duas vagas para preencher:`}</p>${vagasHtml([2])}
-      <h4>${T`Como funciona`}</h4><ul>
-        <li>${T`As vagas se preenchem sozinhas quando o save chega. Um abate melhor toma o lugar do pior dos três.`}</li>
-        <li>${T`Cada espécie rende no máximo 24 pontos. Do quarto abate em diante, só conta se for melhor que um dos três. Para subir, cace espécies diferentes.`}</li>
-        <li>${T`Vaga vazia não tira pontos: mostra o que falta caçar.`}</li>
-        <li>${T`A medalha é a do jogo, pela pontuação do troféu. Macho e fêmea têm tabelas próprias.`}</li>
-        <li>${T`Veado-de-cauda-branca, carneiro-selvagem, lince-pardo e coelho têm um tipo do Colorado e um do Texas. Cada tipo é uma espécie, com as suas 3 vagas.`}</li>
+    <div class="mo-jan-corpo regras"><h4>${T`Em 3 passos`}</h4><ol>
+        <li>${T`<b>O jogo dá o troféu.</b> Cada animal abatido recebe um número, como 83.`}</li>
+        <li>${T`<b>O troféu dá a medalha.</b> Cada espécie tem a sua tabela, e a fêmea pode pedir menos que o macho.`}</li>
+        <li>${T`<b>A medalha dá os pontos.</b> Em cada espécie, somam os seus 3 melhores abates.`}</li></ol>
+      ${medalhasPts()}
+      <h4>${T`Exemplo: veado-mula das Montanhas Rochosas`}</h4>${tresHtml([{ m: 2, p: 83, s: 1 }, { m: 2, p: 150, s: 0 }])}
+      <p>${T`Dá <b>4 pontos</b>. O terceiro lugar está livre: um bronze levaria a 5, uma platina a 12.`}</p>
+      <h4>${T`Bom saber`}</h4><ul>
+        <li>${T`Cada espécie dá no máximo 24 pontos, com três platinas. Do quarto abate em diante, só conta se for melhor que um dos três.`}</li>
+        <li>${T`Para subir, melhore as suas medalhas ou cace espécies novas.`}</li>
+        <li>${T`Veado-de-cauda-branca, carneiro-selvagem, lince-pardo e coelho têm um tipo do Colorado e um do Texas, e cada tipo conta como uma espécie.`}</li>
         <li>${T`Contam todos os abates do seu save feitos nas reservas, desde o começo. O tutorial fica de fora.`}</li>
         <li>${T`Grandes, Médios, Pequenos e Aves têm cada um o seu ranking. "Todas as classes" é a soma dos quatro.`}</li>
-        <li>${T`No empate, fica na frente quem tem mais platinas nas vagas; depois, quem soma mais pontos de troféu.`}</li></ul>
+        <li>${T`No empate, fica na frente quem tem mais platinas; depois, quem soma mais troféu.`}</li></ul>
       <p class="item-sub">${T`A competição do mês tem regras próprias, na aba Competições.`}</p></div>
     <footer class="mo-jan-rodape"><button class="btn sec" data-f="ir" data-id="competicoes">${T`Ver a competição`}</button> <button class="btn" data-f="moFecharModal">${T`Entendi`}</button></footer>`);
 }
@@ -51,9 +66,9 @@ const tiroTxt = x => [nomeArma(x.arma), metros(x.distancia_m), nTiros(x.tiros), 
 const sexoN = s => s === 1 ? T`Fêmea` : T`Macho`;
 const linhaAbate = x => [sexoN(x.sexo), x.peso_kg != null ? num1(x.peso_kg) + " kg" : "", quandoIso(x.feito_em)].filter(Boolean).map(esc).join(" · ") + "<br>" + tiroTxt(x);
 const medalhasTxt = l => l.filter(m => m[0]).map(([n, c]) => `${n} ${MED_NOMES[c].toLowerCase()}`).join(" · ");
-const cartaoAbate = (x, dono) => `<div class="rk-cartao"><button class="ficha-l com-extra ${MED_N[x.medalha] || ""}" data-f="rkFicha" data-id="${esc(x.codigo)}">
-      ${silCel(x.especie)}<div class="fl-txt"><b>${esc(nomeEspecie(x.especie))}</b><small>${dono ? `<span class="fl-dono">${esc(x.apelido)}</span> · ` : ""}${esc(nomeMapa(x.reserva))}${dono ? "" : " · " + quandoIso(x.feito_em)}</small></div>
-      <div class="fl-num"><strong>${num1(x.pontos)} <small>pts</small></strong>${medSelo(MED_N[x.medalha])}</div><div class="fl-extra"><span>${tiroTxt(x)}</span></div>${x.vagas ? `<div class="fl-extra">${vagasHtml(x.vagas)}</div>` : ""}</button>${x.cacadores > 1 ? `<button class="btn-papel" data-f="rkAbrir" data-id="${esc(x.especie)}">${T`Ver os ${x.cacadores} caçadores desta espécie`}</button>` : ""}</div>`;
+const cartaoRecorde = x => `<div class="rk-cartao"><button class="ficha-l com-extra ${MED_N[x.medalha] || ""}" data-f="rkFicha" data-id="${esc(x.codigo)}">
+      ${silCel(x.especie)}<div class="fl-txt"><b>${esc(nomeEspecie(x.especie))}</b><small><span class="fl-dono">${esc(x.apelido)}</span> · ${esc(nomeMapa(x.reserva))}</small></div>
+      <div class="fl-num"><strong><small>${T`troféu`}</small> ${num1(x.pontos)}</strong>${medSelo(MED_N[x.medalha])}</div><div class="fl-extra"><span>${tiroTxt(x)}</span></div></button><button class="btn-papel" data-f="rkAbrir" data-id="${esc(x.especie)}">${x.cacadores > 1 ? T`Comparar os ${x.cacadores} caçadores` : T`Ver esta espécie`}</button></div>`;
 const porNome = (a, b) => nomeEspecie(a.especie).localeCompare(nomeEspecie(b.especie), LOC);
 // explicação do envio, no topo da página inicial. No PC começa aberta para quem ainda não enviou; quem fecha não a vê aberta de novo
 const ajudaAberta = { como: null, parou: false };
@@ -90,14 +105,15 @@ async function renderRanking() {
   const especies = d.especies.filter(x => k === "geral" || x.classe === k).sort(porNome);
   el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${T`Ranking dos caçadores`}</h2><p>${T`Os melhores abates de cada um, lidos do save do jogo. Cada classe de caça tem o seu ranking.`}</p></header>${ajudaHtml()}
     ${cartoesClasse(k, "rkClasse", lider, T`Todas as classes`, true)}
-    <div class="regra-faixa"><p><b>${T`Cada espécie tem 3 vagas. Valem os seus 3 melhores abates dela.`}</b></p>${medalhasPts()}
-      <p class="env-botoes"><button class="btn-papel" data-f="rkRegras">${T`Ver as regras`}</button>${eu ? ` <button class="btn-papel" data-f="rkCacador" data-id="${esc(eu)}">${T`Ver as minhas vagas`}</button>` : ""}</p></div>
+    <div class="regra-faixa"><p><b>${T`Em cada espécie, somam os seus 3 melhores abates.`}</b></p>${medalhasPts()}
+      <p class="env-botoes"><button class="btn-papel" data-f="rkRegras">${T`Ver as regras`}</button>${eu && conta.carreiras.length ? ` <button class="btn-papel" data-f="rkCacador" data-id="${esc(eu)}">${T`Ver os meus pontos`}</button>` : ""}</p></div>
+    ${eu && !conta.carreiras.length ? `<p class="vazio">${T`Você está na conta <b>${esc(eu)}</b>, que ainda não enviou nenhum save. Se os seus abates estão em outra conta, toque em Sair e entre com o código dela.`}</p>` : ""}
     <div class="rk-topo">${seletorReserva(rkRes, "rkFiltro")}</div>
     <div class="rk-grade"><section><h3>${k === "geral" ? T`Todas as classes` : CLASSES[k].nome}</h3><p class="item-sub">${k === "geral" ? T`A soma das quatro classes.` : CLASSES[k].txt}</p>${lista.length ? `<table class="relatorio"><thead><tr><th>#</th><th>${T`Caçador`}</th><th class="nr">${T`Pontos`}</th><th class="nr so-largo">${T`Platina`}</th><th class="nr so-largo">${T`Ouro`}</th><th class="nr so-largo">${T`Prata`}</th><th class="nr so-largo">${T`Bronze`}</th><th class="nr so-largo">${T`Espécies`}</th></tr></thead><tbody>
       ${lista.map((x, i) => `<tr class="${x.apelido === eu ? "placar-eu" : ""} ${i < 3 ? "p" + (i + 1) : ""}"><td class="pos">${i + 1}</td><td class="cacador"><button class="rk-nome" data-f="rkCacador" data-id="${esc(x.apelido)}">${esc(x.apelido)}</button>${x.apelido === eu ? ` <small>${T`(você)`}</small>` : ""}<small class="so-cel">${medalhasTxt([[x.platinas, "platina"], [x.ouros, "ouro"], [x.pratas, "prata"], [x.bronzes, "bronze"]])}</small></td>
         <td class="nr"><strong>${fmt(x.pontos)}</strong></td><td class="nr so-largo">${x.platinas}</td><td class="nr so-largo">${x.ouros}</td><td class="nr so-largo">${x.pratas}</td><td class="nr so-largo">${x.bronzes}</td><td class="nr so-largo">${x.especies}</td></tr>`).join("")}</tbody></table>
-      <p class="item-sub">${T`As medalhas são as das vagas: a soma delas dá os pontos. Toque no nome para ver as vagas de cada espécie.`}</p>` : `<p class="vazio">${T`Ninguém enviou abates daqui ainda. O primeiro lugar está livre.`}</p>`}</section>
-    ${especies.length ? `<section><h3>${T`Recordes por espécie`}</h3><p class="item-sub">${T`O melhor abate de cada espécie entre todos os caçadores. O número grande é a pontuação do troféu no jogo. Toque para abrir a ficha completa.`}</p><div class="rk-especies">${especies.map(x => cartaoAbate(x, true)).join("")}</div></section>` : `<section><p><button class="btn" data-f="ir" data-id="enviar">${T`Entrar no ranking`}</button></p></section>`}</div></div>`;
+      <p class="item-sub">${T`As medalhas são só as que somam: até 3 por espécie. Toque no nome para ver de onde vêm os pontos.`}</p>` : `<p class="vazio">${T`Ninguém enviou abates daqui ainda. O primeiro lugar está livre.`}</p>`}</section>
+    ${especies.length ? `<section><h3>${T`Maior troféu de cada espécie`}</h3><p class="item-sub">${T`O melhor abate entre todos os caçadores. Aqui o número é o troféu do jogo, não os pontos do ranking.`}</p><div class="rk-especies">${especies.map(cartaoRecorde).join("")}</div></section>` : `<section><p><button class="btn" data-f="ir" data-id="enviar">${T`Entrar no ranking`}</button></p></section>`}</div></div>`;
 }
 async function renderEspecie() {
   const el = $("p-ranking"), topo = rkTopo(), tag = topo.id, r = rkRes, e = BASE.especies[tag] || {};
@@ -107,23 +123,23 @@ async function renderEspecie() {
   const eu = conta && conta.apelido;
   el.innerHTML = `<div class="conteudo"><button class="btn-papel" data-f="rkVoltar">${T`‹ Voltar`}</button>
     <div class="rk-esp-cab">${e.emblema ? `<img src="/jogo/${esc(e.emblema)}" alt="" data-some>` : ""}<div><h2>${esc(nomeEspecie(tag))}</h2>
-      <p>${e.macho ? e.femea && e.femea[3] !== e.macho[3] ? T`Platina do macho a partir de ${num1(e.macho[3])} pts` : T`Platina a partir de ${num1(e.macho[3])} pts` : ""}</p></div></div>
+      <p>${T`Quem soma mais pontos nesta espécie`}</p></div></div>
+    <p class="item-sub">${T`Somam os 3 melhores abates de cada um. A medalha sai do troféu do jogo e dá os pontos.`} <button class="btn-papel" data-f="rkRegras">${T`Ver as regras`}</button></p>
     ${(e.reservas || []).length > 1 ? `<div class="rk-topo">${seletorReserva(rkRes, "rkFiltro")}</div>` : ""}
-    ${d.linhas.length ? `<table class="relatorio"><thead><tr><th>#</th><th>${T`Caçador`}</th><th class="nr">${T`Pontos`}</th><th>${T`Medalha`}</th></tr></thead><tbody>
-      ${d.linhas.map((x, i) => `<tr class="${x.apelido === eu ? "placar-eu" : ""} ${i < 3 ? "p" + (i + 1) : ""}"><td class="pos">${i + 1}</td><td class="cacador"><button class="rk-linha" data-f="rkFicha" data-id="${esc(x.codigo)}"><b>${esc(x.apelido)}</b><small>${linhaAbate(x)}<br>${vagasHtml(x.vagas)}</small><em>${T`Ver a ficha`}</em></button></td>
-        <td class="nr"><strong>${num1(x.pontos)}</strong></td><td>${medSelo(MED_N[x.medalha]) || "–"}${x.apelido === eu ? "" : `<button class="rk-den" data-f="denunciar" data-codigo="${esc(x.codigo)}" data-apelido="${esc(x.apelido)}" title="${T`Denunciar este abate`}" aria-label="${T`Denunciar o abate de ${esc(x.apelido)}`}">⚑</button>`}</td></tr>`).join("")}</tbody></table>` : `<p class="vazio">${esc(d.erro || T`Ninguém tem essa espécie aqui ainda.`)}</p>`}</div>`;
+    ${d.linhas.length ? `<div class="blocos3">${d.linhas.map((x, i) => blocoTres(x, { nome: `<button class="rk-nome" data-f="rkCacador" data-id="${esc(x.apelido)}">${esc(x.apelido)}</button>${x.apelido === eu ? ` <small>${T`(você)`}</small>` : ""}`, pos: i + 1, eu: x.apelido === eu, den: x.apelido !== eu })).join("")}</div>` : `<p class="vazio">${esc(d.erro || T`Ninguém tem essa espécie aqui ainda.`)}</p>`}
+    ${tabelaMedalhas(e)}</div>`;
 }
 async function renderCacador() {
   const el = $("p-ranking"), topo = rkTopo();
   let d;
   try { d = await buscarRk("cacador?apelido=" + encodeURIComponent(topo.id)); } catch (x) { d = { apelido: topo.id, linhas: [], erro: x.message }; }
   if (topo !== rkTopo()) return;
-  const vagas = d.linhas.flatMap(x => x.vagas || []), n = m => vagas.filter(x => x === m).length, todas = Object.entries(BASE.especies).filter(([, e]) => (e.reservas || []).length);
+  const contam = d.linhas.flatMap(x => x.tres || []), n = m => contam.filter(a => a.m === m).length, todas = Object.entries(BASE.especies).filter(([, e]) => (e.reservas || []).length);
   const tem = new Set(d.linhas.map(x => x.especie)), falta = todas.filter(([t]) => !tem.has(t)).map(([t, e]) => `${nomeEspecie(t)} (${e.reservas.map(nomeMapa).join(", ")})`).sort((a, b) => a.localeCompare(b, LOC));
   el.innerHTML = `<div class="conteudo"><button class="btn-papel" data-f="rkVoltar">${T`‹ Voltar`}</button><header class="pag-topo"><h2>${esc(d.apelido)}</h2>
-      ${d.linhas.length ? `<p><b>${T`${fmt(ptsVagas(vagas))} pontos no ranking`}</b> · ${T`${vagas.length} de ${todas.length * VAGAS} vagas preenchidas`}<br>${medalhasTxt([[n(4), "platina"], [n(3), "ouro"], [n(2), "prata"], [n(1), "bronze"]]) || T`sem medalha`}</p>` : ""}</header>
-    ${d.linhas.length ? `<p class="item-sub">${T`Cada espécie tem 3 vagas. Valem os seus 3 melhores abates dela.`} <button class="btn-papel" data-f="rkRegras">${T`Ver as regras`}</button></p>` : ""}
-    ${d.linhas.length ? Object.entries(CLASSES).map(([k, c]) => { const l = d.linhas.filter(x => x.classe === k); return l.length ? `<h3>${c.nome}</h3><div class="rk-especies">${l.map(x => cartaoAbate(x, false)).join("")}</div>` : ""; }).join("") + (falta.length ? `<h3>${T`Espécies que faltam`}</h3><p class="item-sub">${falta.map(esc).join(" · ")}</p>` : "") : `<p class="vazio">${esc(d.erro || T`Nenhum abate no ranking.`)}</p>`}</div>`;
+      ${d.linhas.length ? `<p><b>${T`${fmt(ptsDe(contam))} pontos no ranking`}</b><br>${medalhasTxt([[n(4), "platina"], [n(3), "ouro"], [n(2), "prata"], [n(1), "bronze"]]) || T`sem medalha`}</p>` : ""}</header>
+    ${d.linhas.length ? `<p class="item-sub">${T`Em cada espécie somam os 3 melhores abates. Contam ${contam.length}, de ${todas.length * SOMAM} possíveis.`} <button class="btn-papel" data-f="rkRegras">${T`Ver as regras`}</button></p>` : ""}
+    ${d.linhas.length ? Object.entries(CLASSES).map(([k, c]) => { const l = d.linhas.filter(x => x.classe === k); return l.length ? `<h3>${c.nome}</h3><div class="blocos3">${l.sort((a, b) => ptsDe(b.tres) - ptsDe(a.tres)).map(x => blocoTres(x, { topo: silCel(x.especie), nome: `<button class="rk-nome" data-f="rkAbrir" data-id="${esc(x.especie)}">${esc(nomeEspecie(x.especie))}</button> <small>${esc((BASE.especies[x.especie]?.reservas || []).map(nomeMapa).join(", "))}</small>` })).join("")}</div>` : ""; }).join("") + (falta.length ? `<h3>${T`Espécies que faltam`}</h3><p class="item-sub">${falta.map(esc).join(" · ")}</p>` : "") : `<p class="vazio">${esc(d.erro || T`Nenhum abate no ranking.`)}</p>`}</div>`;
 }
 async function renderFichaPublica() {
   const el = $("p-ranking"), topo = rkTopo();
