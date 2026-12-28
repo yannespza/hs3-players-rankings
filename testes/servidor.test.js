@@ -1,11 +1,12 @@
 // Precisa de um Postgres vazio: DATABASE_URL=... npm test
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { before, after, test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { atender, conferir, medalha } from "../lib/rotas.js";
 import { banco, q } from "../lib/banco.js";
-import { daSemana, lerPedido, segunda } from "../lib/desafios.js";
+import { armaServe, daSemana, lerPedido, segunda } from "../lib/desafios.js";
 import { CLASSE, CLASSES } from "../lib/classes.js";
 import { campeoes, destaques, edicoes, inicioDo, mesDe, somarMes } from "../lib/competicao.js";
 
@@ -175,6 +176,20 @@ test("desafio: criar, filtros, prazo, limite e quem apaga", async () => {
   assert.equal((await pedir("POST", "desafio_apagar", { token: b.token, corpo: { id: d.id } })).s, 404);
   assert.equal((await pedir("POST", "desafio_apagar", { token: s, corpo: { id: d.id } })).s, 200);
   assert.equal((await pedir("POST", "desafio_apagar", { token: s, corpo: { id: daSemana(Date.now()).id } })).s, 404);
+});
+
+test("desafio: a arma tem de servir para a espécie, pela tabela do jogo", async () => {
+  const base = JSON.parse(readFileSync("public/base/base.json")), mun = JSON.parse(readFileSync("public/base/armas.json")), P = "Animals.Types.";
+  const com = Object.keys(base.especies).filter(t => base.especies[t].reservas.length);
+  assert.deepEqual(Object.keys(mun.especies).sort(), com.sort());
+  for (const k of Object.keys(mun.armas)) { assert.ok(base.itens[k]?.nome, k); assert.ok(com.some(t => armaServe(k, t)), k); }
+  for (const t of com) for (const m of mun.especies[t]) assert.ok(mun.municoes[m], m);
+  // .22 LR: raposa sim, uapiti não; espingarda: serve nos dois, com chumbo ou bala única; rifle .308: uapiti sim, codorna não
+  assert.deepEqual([armaServe("ID_Browning_BL22GradeII", P + "Fox.Red"), armaServe("ID_Browning_BL22GradeII", ELK)], [true, false]);
+  assert.deepEqual([armaServe("ID_Haenel_CR308", ELK), armaServe("ID_Haenel_CR308", P + "Bird.Quail"), armaServe("ID_Remington_Model1100", P + "Bird.Quail")], [true, false, true]);
+  const p = { metrica: "pontos", dias: 7 };
+  assert.equal(lerPedido({ ...p, especie: ELK, arma: "ID_Browning_BL22GradeII" }), "Essa arma não serve para essa espécie.");
+  assert.equal(lerPedido({ ...p, especie: ELK, arma: "ID_Haenel_CR308" }).arma, "ID_Haenel_CR308");
 });
 
 test("liga do mês: conta pelo mês de Brasília", async () => {

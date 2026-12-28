@@ -48,6 +48,21 @@ def silhueta(origem, destino):
         (out.crop(caixa) if caixa else out).save(destino, "WEBP", quality=84, method=6)
 
 
+def exportar_armas(pasta, esp):
+    """Que munição o jogo aceita em cada espécie e que munição cada arma usa: public/base/armas.json (filtros do desafio).
+    A arma guarda só o começo quando aceita a família toda ("Shell.12G" vale para "Shell.12G.Slug")."""
+    p, ler = "Inventory.Ammo.", lambda n: json.load(open(os.path.join(pasta, n), encoding="utf-8"))
+    corta = lambda l: [x[len(p):] for x in l or [] if x.startswith(p)]
+    cat = ler("catalogo_v2.json")
+    dados = {
+        "especies": {x["animal"]: corta(x["compativeis"]) for x in ler("calibres.json") if esp.get(x["animal"], {}).get("reservas")},
+        "armas": {i["item"].split(":")[-1]: corta(i.get("compat")) for i in cat if str(i.get("tipo")).startswith("Inventory.Weapon")},
+        "municoes": {corta(i["compat"])[0]: i["nome"] for i in cat if str(i.get("tipo")).endswith("Attachments.Ammo") and corta(i.get("compat"))}}
+    with open(os.path.join(RAIZ, "public", "base", "armas.json"), "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, separators=(",", ":"))
+    return dados
+
+
 CATEGORIAS = {"Campsite": ("acampamento", "Acampamento"), "HuntingStructure": ("estrutura", "Estrutura de caça"), "Lodge": ("servico", "Sede de caça"),
               "TravelPoint": ("servico", "Ponto de viagem"), "Butcher": ("agente", "Açougueiro"), "Ranger": ("agente", "Guarda-florestal"),
               "SportsShooter": ("agente", "Atirador esportivo"), "DogHandler": ("agente", "Adestrador de cães")}
@@ -151,6 +166,7 @@ def main(pasta):
         os.makedirs(os.path.join(RAIZ, d, "base"), exist_ok=True)
         with open(os.path.join(RAIZ, d, "base", "base.json"), "w", encoding="utf-8") as f:
             json.dump(base, f, ensure_ascii=False, separators=(",", ":"))
+    exportar_armas(pasta, esp)
     print(len(esp), "espécies,", len(itens), "itens,", len(os.listdir(saida)), "imagens")
 
 

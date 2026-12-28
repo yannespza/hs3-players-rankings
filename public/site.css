@@ -75,6 +75,7 @@ button.ficha-l:hover { background: var(--papel-3); }
 .desafio-form select, .desafio-form input[type=number] { padding: 7px 8px; max-width: 100%; min-width: 0; }
 .desafio-form .des-um, .desafio-form label.des-um { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; }
 .des-um input { width: 18px; height: 18px; }
+#des-dica { flex: 1 1 100%; } #des-dica:empty { display: none; } #des-dica p { margin: 2px 0 4px; font-size: 13px; color: var(--liquen); }
 .rk-den { margin-left: 8px; padding: 4px 8px; border: 0; background: none; color: var(--liquen); opacity: .6; cursor: pointer; font-size: 15px; }
 .rk-den:hover { opacity: 1; color: var(--sangue); }
 .entrar-form .den-motivo { flex: 1 1 260px; font: 400 16px var(--corpo); letter-spacing: 0; text-transform: none; }

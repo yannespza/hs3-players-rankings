@@ -5,6 +5,22 @@ const ORGAO_NOME = { Heart: T`no coração`, Lungs: T`no pulmão`, Brain: T`no c
 // o título vem em português do servidor; aqui ele é refeito no idioma da página
 const desTitulo = d => { const n = nomeEspecie(d.especie); return d.metrica === "peso" ? T`O mais pesado: ${n}` : d.metrica === "distancia" ? (d.semanal ? T`Tiro certeiro: ${n}` : T`Tiro mais longe: ${n}`) : T`Maior troféu: ${n}`; };
 let desForm = false;
+// que munição o jogo aceita em cada espécie e que munição cada arma usa (a arma pode guardar a família toda: "Shell.12G" vale para "Shell.12G.Slug")
+let MUN = null;
+const munDe = (arma, especie) => (MUN.especies[especie] || []).filter(m => (MUN.armas[arma] || []).some(w => m === w || m.startsWith(w + ".")));
+/** espécie e arma se filtram: cada lista só mostra o que combina com o que está escolhido na outra */
+function desFiltrar(f, armas, esps) {
+  const E = f.elements.especie, A = f.elements.arma, esp = E.value, arma = A.value;
+  const opcoes = (el, l, primeira, v) => { el.innerHTML = `<option value="">${primeira}</option>` + l.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join(""); el.value = v; };
+  const le = esps.filter(([t]) => !arma || munDe(arma, t).length), la = armas.filter(([k]) => !esp || munDe(k, esp).length);
+  opcoes(E, le, T`escolha`, esp);
+  opcoes(A, la, T`qualquer`, arma);
+  const mun = esp ? (arma ? munDe(arma, esp) : MUN.especies[esp]) : [];
+  $("des-dica").innerHTML = [
+    arma ? `${le.length === 1 ? T`1 espécie aceita esta arma.` : T`${le.length} espécies aceitam esta arma.`} <button type="button" class="btn-papel" data-limpa="arma">${T`Ver todas as espécies`}</button>` : "",
+    esp ? `${T`${la.length} armas servem para esta espécie.`} <button type="button" class="btn-papel" data-limpa="especie">${T`Ver todas as armas`}</button>` : "",
+    mun.length ? `<b>${arma ? T`Munição que vale com esta arma:` : T`Munição que vale nesta espécie:`}</b> ${mun.map(m => esc(tr(MUN.municoes[m] || m))).join(", ")}.` : ""].filter(Boolean).map(x => `<p>${x}</p>`).join("");
+}
 function desafioHtml(d) {
   const eu = conta && conta.apelido, regra = [d.sexo === 0 ? T`só macho` : d.sexo === 1 ? T`só fêmea` : "", d.reserva_nome ? T`só no ${d.reserva_nome}` : "", d.arma ? T`com ${nomeArma(d.arma)}` : "", d.distancia_min ? T`a ${d.distancia_min} m ou mais` : "", d.um_tiro ? T`com um tiro só` : "", d.orgao ? T`acertando ${ORGAO_NOME[d.orgao]}` : ""].filter(Boolean);
   return `<div class="desafio ${d.aberto ? "" : "encerrado"} ${d.semanal ? "semanal" : ""}"><div class="desafio-topo">${silCel(d.especie)}<b>${esc(desTitulo(d))}</b><span>${d.aberto ? T`até ${quandoHora(d.fim)}` : T`encerrado`}</span>
@@ -16,24 +32,35 @@ async function renderDesafios() {
   const el = $("p-desafios");
   let l;
   try { l = (await buscarRk("desafios")).lista; } catch (e) { el.innerHTML = `<div class="conteudo"><p class="vazio">${esc(e.message)}</p></div>`; return; }
+  if (desForm && conta && !MUN) try { MUN = await fetch("/base/armas.json").then(r => r.json()); } catch { moAviso(T`Sem internet agora. Tente de novo daqui a pouco.`, "erro"); desForm = false; }
   const ab = l.filter(d => d.aberto), en = l.filter(d => !d.aberto);
-  const esps = Object.entries(BASE.especies).filter(([, e]) => e.reservas.length).sort((a, b) => nomeEspecie(a[0]).localeCompare(nomeEspecie(b[0]), LOC));
-  const armas = Object.entries(BASE.itens).filter(([k, i]) => /^ID_/.test(k) && i.nome).sort((a, b) => a[1].nome.localeCompare(b[1].nome, LOC));
+  const ordem = l => l.sort((a, b) => a[1].localeCompare(b[1], LOC));
+  const esps = ordem(Object.entries(BASE.especies).filter(([, e]) => e.reservas.length).map(([t, e]) => [t, `${nomeEspecie(t)} (${e.reservas.map(nomeMapa).join(", ")})`]));
+  const armas = ordem(Object.keys(MUN ? MUN.armas : {}).map(k => [k, nomeArma(k)]));
   el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${T`Desafios`}</h2><p>${T`Cace o que o desafio pede. Seu abate entra quando você envia o save.`}</p></header>
     <div class="cac-grade"><section class="cac-bloco largo">${ab.map(desafioHtml).join("") || `<p class="vazio">${T`Nenhum desafio aberto.`}</p>`}</section>
     <section class="cac-bloco largo"><h3>${T`Criar um desafio`}</h3>${!conta ? `<p>${T`Entre na sua conta para criar o seu.`}</p><button class="btn" data-f="entrar">${T`Entrar`}</button>` : !desForm ? `<button class="btn" data-f="desafioNovo">${T`Criar desafio`}</button>` : `<form id="f-desafio" class="desafio-form">
-      <label>${T`Espécie`} <select name="especie">${esps.map(([t, e]) => `<option value="${esc(t)}">${esc(nomeEspecie(t))} (${e.reservas.map(nomeMapa).join(", ")})</option>`).join("")}</select></label>
+      <label>${T`Espécie`} <select name="especie" required></select></label>
+      <label>${T`Arma`} <select name="arma"></select></label>
+      <div id="des-dica" role="status"></div>
       <label>${T`Vale`} <select name="metrica">${Object.entries(METRICAS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
       <label>${T`Sexo`} <select name="sexo"><option value="">${T`qualquer`}</option><option value="0">${T`macho`}</option><option value="1">${T`fêmea`}</option></select></label>
-      <label>${T`Arma`} <select name="arma"><option value="">${T`qualquer`}</option>${armas.map(([k, i]) => `<option value="${esc(k)}">${esc(i.nome)}</option>`).join("")}</select></label>
       <label>${T`Acertando`} <select name="orgao"><option value="">${T`qualquer lugar`}</option>${Object.entries(ORGAO_NOME).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
       <label>${T`Distância mínima (m)`} <input name="distancia_min" type="number" min="10" max="800" step="10" inputmode="numeric" placeholder="${T`nenhuma`}"></label>
       <label>${T`Prazo`} <select name="dias">${[1, 2, 3, 5, 7, 10, 14].map(n => `<option value="${n}" ${n === 7 ? "selected" : ""}>${n === 1 ? T`1 dia` : T`${n} dias`}</option>`).join("")}</select></label>
       <label class="des-um"><input type="checkbox" name="um_tiro"> ${T`Com um tiro só`}</label><button class="btn">${T`Lançar desafio`}</button></form><p class="item-sub">${T`Até 3 desafios abertos por pessoa.`}</p>`}</section>
     ${en.length ? `<section class="cac-bloco largo"><h3>${T`Encerrados`}</h3>${en.map(desafioHtml).join("")}</section>` : ""}</div></div>`;
-  $("f-desafio")?.addEventListener("submit", async e => {
+  const form = $("f-desafio");
+  if (form) {
+    const filtrar = () => desFiltrar(form, armas, esps);
+    filtrar();
+    form.elements.especie.addEventListener("change", filtrar);
+    form.elements.arma.addEventListener("change", filtrar);
+    form.addEventListener("click", e => { const k = e.target.dataset.limpa; if (k) { form.elements[k].value = ""; filtrar(); } });
+  }
+  form?.addEventListener("submit", async e => {
     e.preventDefault();
-    const f = new FormData(e.target), v = k => f.get(k) || null, b = e.target.querySelector("button");
+    const f = new FormData(e.target), v = k => f.get(k) || null, b = e.target.querySelector("button.btn");
     b.disabled = true;
     try {
       await api("POST", "desafio", { especie: v("especie"), metrica: v("metrica"), sexo: v("sexo") === null ? null : +v("sexo"), arma: v("arma"), orgao: v("orgao"), distancia_min: v("distancia_min") ? +v("distancia_min") : null, dias: +v("dias"), um_tiro: f.has("um_tiro") });
