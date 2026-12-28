@@ -828,6 +828,7 @@ Object.assign(DIC, {
   "ponto": "punto",
   "pontos": "puntos",
   "Ver a ficha do melhor": "Ver la ficha de la mejor",
+  "qualquer": "cualquiera",
   "O que já chegou": "Lo que ya llegó",
   "Sua conta": "Tu cuenta",
   "Você entrou como <b>{0}</b>.": "Entraste como <b>{0}</b>.",
