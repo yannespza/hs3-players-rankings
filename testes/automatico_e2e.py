@@ -39,7 +39,7 @@ with sync_playwright() as p:
     g.fill("#apelido", "Teste auto")
     g.check("#aceite")
     g.click("#f-criar button")
-    g.click(".mo-janela [data-f=moFecharModal]")
+    g.click("[data-f=recGuardada]")
     g.wait_for_selector("text=Automático, sem instalar nada")
     cdp = c.new_cdp_session(g)
 

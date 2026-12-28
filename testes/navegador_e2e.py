@@ -48,7 +48,7 @@ with sync_playwright() as p:
         foto(g, tam + "_3_codigo")
         g.click("[data-f=copiarRec]")
         assert g.evaluate("navigator.clipboard.readText()") == codigo
-        g.click(".mo-janela [data-f=moFecharModal]")
+        g.click("[data-f=recGuardada]")
         g.wait_for_selector("#env-escolher")
         foto(g, tam + "_4_enviar")
         assert g.inner_text(".env-caminho") == "%LOCALAPPDATA%\\HS3\\Saved\\SaveGames", g.inner_text(".env-caminho")
@@ -84,7 +84,7 @@ with sync_playwright() as p:
         g.wait_for_selector("#mp-mapa.leaflet-container")
         # conta: outro aparelho e código novo
         g.click("#abas [data-id=enviar]")
-        g.click("[data-f=conectarAparelho]")
+        g.locator("#p-enviar [data-f=conectarAparelho]").last.click()
         g.wait_for_selector(".conta-codigo")
         curto = g.inner_text(".conta-codigo")
         g.click(".mo-janela [data-f=moFecharModal]")

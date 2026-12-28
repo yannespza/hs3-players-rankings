@@ -25,6 +25,8 @@ const quandoHora = s => new Date(s).toLocaleString(LOC, { day: "2-digit", month:
 const diaMes = s => new Date(s).toLocaleDateString(LOC, { day: "2-digit", month: idioma === "en" ? "short" : "2-digit" });
 
 // janela e aviso curto
+// celular ou tablet: o jogo e o save estão em outro aparelho
+const noCelular = matchMedia("(pointer: coarse)").matches;
 function moFecharModal() { document.querySelectorAll(".mo-modal").forEach(m => m.remove()); }
 function moModal(html) {
   moFecharModal();

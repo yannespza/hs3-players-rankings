@@ -23,7 +23,7 @@ Abre o arquivo do save só para leitura, calcula os abates no seu PC e envia o r
 
 ## No celular
 
-O ranking abre direto no navegador do celular. Para ver as suas telas, use "Conectar outro aparelho" no site do computador, toque em "Entrar" no celular e digite o código.
+O ranking abre direto no navegador do celular. Para ver as suas telas, clique em "Ver no celular" no site do computador e aponte a câmera para o QR code. Quem criou a conta no celular usa "Ligar o PC" e digita o código no computador.
 
 ## Pastas
 

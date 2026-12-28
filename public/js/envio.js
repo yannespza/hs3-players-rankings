@@ -26,7 +26,7 @@ function envDesenhar() {
         <span>${env.feito.novos === 1 ? T`1 novo entrou no ranking.` : env.feito.novos ? T`${fmt(env.feito.novos)} novos entraram no ranking.` : T`Nenhum abate novo desde o último envio.`}
         ${env.feito.fora ? " " + T`${fmt(env.feito.fora)} já estavam em outra conta e não entraram.` : ""}${env.feito.recusados ? " " + T`${fmt(env.feito.recusados)} não passaram na conferência do site.` : ""}</span>
         <span class="item-sub">${T`O ranking mostra a mudança em até 2 minutos, só com o melhor de cada espécie. Os outros ficam em Caçadas.`}${env.feito.avisos.includes("censo") ? " " + T`O histórico do leitor antigo não pôde ser lido e ficou de fora.` : ""}</span>
-        <p><button class="btn" data-f="ir" data-id="meus">${T`Ver minhas caçadas`}</button> <button class="btn-papel" data-f="ir" data-id="ranking">${T`Ver o ranking`}</button></p></div>`
+        <p><button class="btn" data-f="ir" data-id="meus">${T`Ver minhas caçadas`}</button> <button class="btn-papel" data-f="ir" data-id="ranking">${T`Ver o ranking`}</button>${noCelular ? "" : ` <button class="btn-papel" data-f="conectarAparelho">${T`Ver no celular`}</button>`}</p></div>`
       : `<p class="env-andando">${esc(env.txt)}</p><progress max="1" value="${env.parte}"></progress>`;
   const b = $("env-escolher");
   if (b) b.disabled = !!env && !env.erro && !env.feito;
@@ -209,18 +209,23 @@ async function copiar(txt) {
 // ------------------------------------------------ conta
 const ACEITE = T`Aceito que o meu apelido e os meus melhores abates apareçam no ranking, com a ficha de cada um (arma, tiros, vento e horário do jogo). O lugar no mapa e o arquivo do save não aparecem.`;
 function entrar() {
-  const m = moModal(`<header class="mo-jan-topo"><div><h3>${T`Entrar no ranking`}</h3><small>${T`Não precisa de e-mail nem de senha.`}</small></div>
-      <button class="mo-x" data-f="moFecharModal" aria-label="${T`Fechar`}">✕</button></header>
-    <div class="mo-jan-corpo conta-jan">
-      <form id="f-criar"><h4>${T`Primeira vez`}</h4>
+  const criar = `<form id="f-criar"><h4>${T`Primeira vez`}</h4>
+        ${noCelular ? "" : `<p class="item-sub">${T`Já criou a conta no celular? Não crie outra: use o código dele em "Já tenho conta".`}</p>`}
         <label for="apelido">${T`Apelido que aparece no ranking`}</label>
         <input id="apelido" maxlength="24" minlength="2" autocomplete="nickname" spellcheck="false" required>
         <label class="conta-aceite"><input type="checkbox" id="aceite" required><span>${ACEITE}</span></label>
-        <button class="btn">${T`Criar conta`}</button><p class="item-sub" id="erro-criar" role="alert"></p></form>
-      <form id="f-entrar"><h4>${T`Já tenho conta`}</h4>
-        <label for="cod">${T`Código de recuperação, ou o código de "Conectar outro aparelho"`}</label>
+        <button class="btn">${T`Criar conta`}</button><p class="item-sub" id="erro-criar" role="alert"></p></form>`;
+  const ja = `<form id="f-entrar"><h4>${T`Já tenho conta`}</h4>
+        ${noCelular ? `<ol><li>${T`No PC, entre no site e clique em <b>Ver no celular</b>, no topo.`}</li><li>${T`Aponte a câmera deste celular para o QR code. Pronto.`}</li></ol>` : ""}
+        <label for="cod">${noCelular ? T`Ou digite o código que aparece embaixo do QR code, ou o seu código de recuperação:` : T`Código de recuperação, ou o código de 8 letras do outro aparelho`}</label>
         <div class="entrar-form"><input id="cod" placeholder="ABCD-2345" maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn sec">${T`Entrar`}</button></div>
-        <p class="item-sub" id="erro-entrar" role="alert"></p></form></div>`);
+        <p class="item-sub" id="erro-entrar" role="alert"></p></form>`;
+  const m = moModal(`<header class="mo-jan-topo"><div><h3>${T`Entrar no ranking`}</h3><small>${T`Não precisa de e-mail nem de senha.`}</small></div>
+      <button class="mo-x" data-f="moFecharModal" aria-label="${T`Fechar`}">✕</button></header>
+    <div class="mo-jan-corpo conta-jan">${noCelular ? `<div id="ent-pergunta"><h4>${T`Você já usa o site no PC?`}</h4>
+        <p class="env-botoes"><button class="btn" data-f="entrarPasso" data-id="ja">${T`Sim, já tenho conta`}</button> <button class="btn sec" data-f="entrarPasso" data-id="criar">${T`Não, é a primeira vez`}</button></p>
+        <p class="item-sub">${T`A conta é uma só para o PC e o celular. O PC envia o save; o celular mostra tudo.`}</p></div>
+      <div id="ent-ja" hidden>${ja}</div><div id="ent-criar" hidden>${criar}</div>` : criar + ja}</div>`);
   m.querySelector("#f-criar").addEventListener("submit", async e => {
     e.preventDefault();
     const b = e.target.querySelector("button");
@@ -234,34 +239,79 @@ function entrar() {
   });
   m.querySelector("#f-entrar").addEventListener("submit", async e => {
     e.preventDefault();
-    try { await trocar($("cod").value); moFecharModal(); ir(conta.carreiras.length ? "meus" : "enviar"); } catch (x) { $("erro-entrar").textContent = x.message; }
+    try { if (await trocar($("cod").value)) { moFecharModal(); ir(conta.carreiras.length ? "meus" : "enviar"); } } catch (x) { $("erro-entrar").textContent = x.message; }
   });
-  $("apelido").focus();
+  if (!noCelular) $("apelido").focus();
+}
+function entrarPasso(id) {
+  $("ent-pergunta").hidden = true;
+  $("ent-" + id).hidden = false;
+  if (id === "criar") $("apelido").focus();
 }
 async function abrirSessao(s) {
   sessao = s;
   guarda.pôr("hs3pr_sessao", sessao);
   await verConta();
 }
-/** entra com o código curto de outro aparelho (8 letras) ou com o código de recuperação (16) */
-async function trocar(codigo) {
+/** entra com o código curto de outro aparelho (8 letras) ou com o de recuperação (16). Devolve false se ficou esperando a pessoa confirmar a troca de conta */
+async function trocar(codigo, confirmado) {
   const limpo = String(codigo).replace(/[^a-z0-9]/gi, "");
-  await abrirSessao((await api("POST", limpo.length > 8 ? "voltar" : "trocar", { codigo })).sessao);
+  if (limpo.length > 8) { await abrirSessao((await api("POST", "voltar", { codigo })).sessao); return true; }
+  const r = await api("POST", "trocar", { codigo, ...(confirmado ? { trocar: true } : {}) });
+  if (r.outra) {
+    if (!conta) await verConta();
+    setTimeout(() => confirmar(T`Este aparelho está na conta ${conta.apelido}. Trocar para a conta ${r.outra}? Para voltar à de agora, você vai precisar do código dela.`, T`Trocar de conta`, async () => {
+      autoDesligar();
+      Object.keys(minhas).forEach(k => delete minhas[k]);
+      histAbates = []; histFicha = null; env = null;
+      await trocar(codigo, true);
+      ir("meus");
+    }), 0);
+    return false;
+  }
+  if (r.mesma) { await verConta(); moAviso(T`Este aparelho já está nesta conta.`, "ok"); } else { await abrirSessao(r.sessao); moAviso(T`Pronto: você entrou como ${conta.apelido}.`, "ok"); }
+  return true;
 }
 function mostrarRecuperacao(cod, nova) {
   moModal(`<header class="mo-jan-topo"><div><h3>${nova ? T`Conta criada. Guarde este código` : T`Seu novo código de recuperação`}</h3></div></header>
     <div class="mo-jan-corpo conta-jan"><p class="conta-codigo" id="rec-cod">${esc(cod)}</p>
       <p>${T`É a chave da sua conta. Com ele você entra em outro navegador, no celular ou depois de limpar o histórico. Não dá para ver este código de novo, e sem ele não há como recuperar a conta.`}</p>
       <p class="item-sub">${T`Anote num lugar seguro e não mostre a ninguém.`}${nova ? "" : " " + T`O código antigo deixou de valer.`}</p></div>
-    <footer class="mo-jan-rodape"><button class="btn sec" data-f="copiarRec">${T`Copiar`}</button> <button class="btn" data-f="moFecharModal">${T`Já guardei`}</button></footer>`);
+    <footer class="mo-jan-rodape"><button class="btn sec" data-f="copiarRec">${T`Copiar`}</button> <button class="btn" data-f="recGuardada">${T`Já guardei`}</button></footer>`);
 }
+/** o desenho do QR code, com a margem branca que a câmera precisa */
+function qrSvg(txt) {
+  const q = qrcode(0, "M");
+  q.addData(txt);
+  q.make();
+  const n = q.getModuleCount();
+  let d = "";
+  for (let l = 0; l < n; l++) for (let c = 0; c < n; c++) if (q.isDark(l, c)) d += `M${c + 4} ${l + 4}h1v1h-1z`;
+  return `<svg class="conta-qr" viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="${T`QR code para entrar pelo celular`}"><path fill="#fff" d="M0 0h${n + 8}v${n + 8}H0z"/><path fill="#000" d="${d}"/></svg>`;
+}
+/** liga o outro aparelho à mesma conta. No PC mostra o QR code; no celular, o código para digitar no PC */
 async function conectarAparelho() {
-  try {
-    const c = await api("POST", "codigo", {});
-    moModal(`<header class="mo-jan-topo"><div><h3>${T`Conectar outro aparelho`}</h3></div><button class="mo-x" data-f="moFecharModal" aria-label="${T`Fechar`}">✕</button></header>
-      <div class="mo-jan-corpo conta-jan"><p>${T`No celular ou no outro computador, abra <b>${esc(location.host)}</b>, toque em "Entrar" e digite em "Já tenho conta":`}</p>
-        <p class="conta-codigo">${esc(c.codigo)}</p><p class="item-sub">${T`Vale ${c.minutos} minutos e serve uma vez. O outro aparelho fica conectado por 90 dias.`}</p></div>`);
-  } catch (e) { moAviso(e.message, "erro"); }
+  let c;
+  try { c = await api("POST", "codigo", {}); } catch (e) { return moAviso(e.message, "erro"); }
+  const codigo = `<p class="conta-codigo">${esc(c.codigo)}</p>`, host = esc(location.host);
+  const m = moModal(`<header class="mo-jan-topo"><div><h3>${noCelular ? T`Agora ligue o seu PC` : T`Ver no celular`}</h3></div><button class="mo-x" data-f="moFecharModal" aria-label="${T`Fechar`}">✕</button></header>
+    <div class="mo-jan-corpo conta-jan">${noCelular ? `<ol><li>${T`No PC, abra <b>${host}</b> e clique em <b>Entrar</b>.`}</li><li>${T`Em "Já tenho conta", digite este código:`}${codigo}</li><li>${T`Envie o save pelo PC. Tudo aparece aqui também.`}</li></ol>`
+    : `<p>${T`Aponte a câmera do celular para o QR code e abra o link. Ele entra na sua conta sem digitar nada.`}</p>${qrSvg(`${location.origin}/#c=${c.codigo}`)}
+      <p class="item-sub">${T`Sem câmera, ou é outro computador? Abra <b>${host}</b> nele, toque em "Entrar" e digite em "Já tenho conta":`}</p>${codigo}`}
+      <p id="con-estado" role="status">${T`Esperando o outro aparelho…`}</p>
+      <p class="item-sub">${T`Não mostre a ninguém: quem usar este código entra na sua conta. Ele vale ${c.minutos} minutos e serve uma vez. O outro aparelho fica conectado por 90 dias.`}</p></div>`);
+  const fim = Date.now() + c.minutos * 60_000;
+  while (m.isConnected) {
+    await dorme(3000);
+    if (!m.isConnected || document.hidden) continue;
+    if (Date.now() > fim) { m.querySelector("#con-estado").textContent = T`O código venceu. Feche e peça outro.`; return; }
+    const r = await api("GET", "codigo").catch(() => null);
+    if (!conta) return;
+    if (r && !r.esperando && m.isConnected && Date.now() < fim - 5000) {
+      m.querySelector("#con-estado").innerHTML = `<b class="con-ok">✔ ${T`Aparelho conectado.`}</b> ${noCelular ? T`Agora envie o save pelo PC.` : T`Pode fechar esta janela.`}`;
+      return;
+    }
+  }
 }
 const novaRecuperacao = () => confirmar(T`Criar um código de recuperação novo? O antigo deixa de valer.`, T`Criar código`, async () => mostrarRecuperacao((await api("POST", "nova_recuperacao", {})).recuperacao, false));
 const apagarConta = () => confirmar(T`Apagar a sua conta e tudo o que você enviou (abates, telas e desafios)? Não dá para desfazer. O save do jogo não muda.`, T`Apagar tudo`, async () => {
@@ -272,6 +322,9 @@ const apagarConta = () => confirmar(T`Apagar a sua conta e tudo o que você envi
 });
 
 // ------------------------------------------------ página
+const passosCelular = () => `<ol><li>${T`Crie a conta aqui no celular ou no PC. É uma só para os dois.`}</li>
+    <li>${T`No PC onde você joga, abra <b>${esc(location.host)}</b> e entre na mesma conta.`}</li>
+    <li>${T`Envie o save pelo PC. Os seus abates, troféus e o mapa aparecem aqui também.`}</li></ol>`;
 function renderEnviar() {
   const vista = `<section class="cac-bloco"><h3>${T`O que fica à vista`}</h3><ul>
       <li>${T`<b>Todos veem:</b> o seu apelido, os desafios que você cria, o seu melhor abate de cada espécie com a ficha completa (arma, cada tiro, distância, órgãos, vento, horário do jogo e nota da caçada), quantas platinas você tem e o resumo dos abates que somam na competição do mês.`}${conta ? ` <br>${conta.ficha_publica ? T`A ficha completa está <b>aberta</b>.` : T`A ficha completa está <b>fechada</b>.`} <button class="btn-papel" data-f="fichaPublica" data-valor="${conta.ficha_publica ? 0 : 1}">${conta.ficha_publica ? T`Fechar para os outros` : T`Abrir para todos`}</button>` : ""}</li>
@@ -285,6 +338,12 @@ function renderEnviar() {
       <li>${T`<b>Para tirar do PC:</b> no menu Iniciar, abra "Desinstalar HS3 Player's Rankings", ou use o botão "Desinstalar" dentro do leitor. Sai o programa e tudo o que ele guardou; a sua conta no site continua.`}</li>
       <li>${T`O código é aberto: <a href="https://github.com/yannespza/hs3-players-rankings" rel="noopener">veja no GitHub</a>.`}</li></ul></section>`;
   const consoles = `<section class="cac-bloco"><h3>${T`PlayStation e Xbox`}</h3><p>${T`Os consoles não dão acesso ao arquivo do save, então por enquanto o ranking é só do jogo de PC.`}</p></section>`;
+  if (!conta && noCelular) {
+    $("p-enviar").innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${T`Entre no ranking`}</h2><p>${T`O PC envia o save e o celular mostra tudo.`}</p></header>
+      <div class="leitor"><section class="cac-bloco"><h3>${T`Como funciona`}</h3>${passosCelular()}
+        <p><button class="btn" data-f="entrar">${T`Criar conta ou entrar`}</button></p></section>${vista}${consoles}</div></div>`;
+    return;
+  }
   if (!conta) {
     $("p-enviar").innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${T`Entre no ranking`}</h2><p>${T`Sem instalar nada: o site lê o seu save aqui no navegador e envia só os abates.`}</p></header>
       <div class="leitor"><section class="cac-bloco"><h3>${T`Como funciona`}</h3><ol>
@@ -297,8 +356,25 @@ function renderEnviar() {
     return;
   }
   const ultimos = conta.carreiras.map(c => `<li>${nomeSave(c.carreira)}: <b>${nAbates(c.abates)}</b>, ${T`enviado em ${quandoHora(c.atualizado)}`}</li>`).join("");
+  const suaConta = `<section class="cac-bloco"><h3>${T`Sua conta`}</h3><p>${T`Você entrou como <b>${esc(conta.apelido)}</b>.`}</p>
+      <p class="env-botoes"><button class="btn-papel" data-f="conectarAparelho">${noCelular ? T`Ligar o PC` : T`Ver no celular`}</button> <button class="btn-papel" data-f="novaRecuperacao">${T`Novo código de recuperação`}</button> <button class="btn-papel" data-f="desconectar">${T`Sair deste aparelho`}</button></p>
+      <p class="item-sub">${T`A conta é uma só para o PC e o celular. O código de recuperação é a chave dela: quem perde o código e sai de todos os aparelhos perde a conta.`}</p></section>`;
+  const sair = `<section class="cac-bloco"><h3>${T`Sair do ranking`}</h3><p>${T`Apaga a conta e tudo o que foi enviado. O save do jogo não muda.`}</p>
+      <p><button class="btn-papel perigo" data-f="apagarConta">${T`Apagar minha conta e meus dados`}</button></p></section>`;
+  const bloqueado = conta.bloqueado ? `<p class="vazio">${T`A sua conta está bloqueada no ranking pela moderação.`}</p>` : "";
+  if (noCelular) {
+    $("p-enviar").innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${T`Enviar o save`}</h2><p>${T`O PC envia o save e o celular mostra tudo.`}</p></header>
+      <div class="leitor">${bloqueado}<section class="cac-bloco env"><h3>${ultimos ? T`O que já chegou` : T`Falta enviar o save pelo PC`}</h3>${ultimos ? `<ul>${ultimos}</ul>` : passosCelular()}
+        <p class="env-botoes">${ultimos ? "" : `<button class="btn" data-f="conectarAparelho">${T`Ligar o PC`}</button> `}<button class="btn-papel" data-f="verSeChegou">${T`Já enviei, atualizar`}</button></p>
+        <details class="env-aqui"><summary>${T`O arquivo do save está neste aparelho?`}</summary><input type="file" id="env-arq" hidden>
+          <p><button class="btn-papel" id="env-escolher" data-f="envEscolher">${T`Escolher o save`}</button></p></details>
+        <div id="env-estado" role="status" aria-live="polite"></div></section>
+      ${suaConta}${vista}${consoles}${sair}</div></div>`;
+    envDesenhar();
+    return;
+  }
   $("p-enviar").innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${T`Enviar o save`}</h2><p>${T`O site lê o save aqui no navegador e envia só os abates. O arquivo não sai do seu computador e nada é instalado.`}</p></header>
-    <div class="leitor">${conta.bloqueado ? `<p class="vazio">${T`A sua conta está bloqueada no ranking pela moderação.`}</p>` : ""}
+    <div class="leitor">${bloqueado}
     <section class="cac-bloco env"><h3>${conta.carreiras.length ? T`Enviar de novo` : T`Primeiro envio`}</h3>
       <input type="file" id="env-arq" accept=".sav" hidden>
       <button class="btn env-botao" id="env-escolher" data-f="envEscolher">${T`Escolher o save`}</button> <span class="item-sub">${T`ou arraste o arquivo para esta página`}</span>
@@ -318,9 +394,7 @@ function renderEnviar() {
       <p class="item-sub">${T`O site não acha a pasta sozinho nem continua depois de fechar a página: é uma proteção do navegador. Se fechar ou recarregar, arraste o arquivo de novo. O site só lê; ele não consegue mudar o save.`}</p>`
       : `<p class="item-sub">${T`Funciona no Chrome e no Edge, no computador. Neste navegador, use "Escolher o save".`}</p>`}</section>
     ${parouHtml()}
-    <section class="cac-bloco"><h3>${T`Sua conta`}</h3><p>${T`Você entrou como <b>${esc(conta.apelido)}</b>.`}</p>
-      <p class="env-botoes"><button class="btn-papel" data-f="conectarAparelho">${T`Conectar outro aparelho`}</button> <button class="btn-papel" data-f="novaRecuperacao">${T`Novo código de recuperação`}</button> <button class="btn-papel" data-f="desconectar">${T`Sair deste aparelho`}</button></p>
-      <p class="item-sub">${T`Para ver pelo celular, use "Conectar outro aparelho". O código de recuperação é a chave da conta: quem perde o código e sai de todos os aparelhos perde a conta.`}</p></section>
+    ${suaConta}
     ${vista}
     <section class="cac-bloco"><h3>${T`Usava o leitor instalado?`}</h3>
       <p>${T`O Manejo conta nascimentos e mortes de velhice comparando um save com o seguinte. Para não recomeçar do zero, traga o histórico que o leitor guardou. Só precisa uma vez, antes do primeiro envio por aqui.`}</p>
@@ -328,8 +402,7 @@ function renderEnviar() {
       <p><button class="btn-papel" data-f="envCenso">${T`Escolher o histórico`}</button> ${censoAntigo ? `<b>${T`Histórico pronto: entra no próximo envio.`}</b>` : ""}</p>
       <p class="item-sub">${T`Na janela, cole`} <code>${esc(PASTA_LEITOR)}</code> <button class="btn-papel" data-f="copiarTxt" data-txt="${esc(PASTA_LEITOR)}">${T`Copiar`}</button> ${T`e escolha o arquivo que começa com "manejo_". Quem atualizou o leitor para a versão 1.0.9 ou mais nova não precisa disso: ele mesmo envia o histórico.`}</p></section>
     ${leitor}${consoles}
-    <section class="cac-bloco"><h3>${T`Sair do ranking`}</h3><p>${T`Apaga a conta e tudo o que foi enviado. O save do jogo não muda.`}</p>
-      <p><button class="btn-papel perigo" data-f="apagarConta">${T`Apagar minha conta e meus dados`}</button></p></section></div></div>`;
+    ${sair}</div></div>`;
   envDesenhar();
   autoDesenhar();
 }

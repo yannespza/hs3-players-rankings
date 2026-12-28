@@ -17,13 +17,31 @@ const minhaTela = async rota => { const k = meuSave + rota; return minhas[k] || 
 
 // ------------------------------------------------ conta
 function desenharConta() {
-  $("conta").innerHTML = botaoIdioma() + (conta ? `<b>${esc(conta.apelido)}</b>${conta.admin ? `<button class="btn sec" data-f="ir" data-id="moderacao">${T`Moderar`}</button>` : ""}<button class="btn sec" data-f="desconectar">${T`Sair`}</button>` : `<button class="btn sec" data-f="entrar">${T`Entrar`}</button>`);
+  $("conta").innerHTML = botaoIdioma() + (conta ? `${noCelular ? "" : `<button class="btn sec so-largo" data-f="conectarAparelho">${T`Ver no celular`}</button>`}<b>${esc(conta.apelido)}</b>${conta.admin ? `<button class="btn sec" data-f="ir" data-id="moderacao">${T`Moderar`}</button>` : ""}<button class="btn sec" data-f="desconectar">${T`Sair`}</button>` : `<button class="btn sec" data-f="entrar">${T`Entrar`}</button>`);
 }
+let contaVista = 0;
 async function verConta() {
   conta = await api("GET", "eu");
+  contaVista = Date.now();
   if (!conta.carreiras.some(c => c.carreira === meuSave)) meuSave = conta.carreiras[0]?.carreira || null;
   desenharConta();
 }
+/** o save é enviado num aparelho e visto em outro: ao voltar para a página, busca o que chegou */
+async function buscarNovidades() {
+  if (!conta) return false;
+  const antes = JSON.stringify(conta.carreiras);
+  await verConta();
+  if (JSON.stringify(conta.carreiras) === antes) return false;
+  Object.keys(minhas).forEach(k => delete minhas[k]);
+  histAbates = []; histFicha = null; rkDados = {};
+  const aba = document.body.dataset.aba;
+  if (!document.querySelector(".mo-modal") && (PARTES[aba] || (aba === "enviar" && noCelular))) ir(aba);
+  return true;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !auto && Date.now() - contaVista > 15_000) buscarNovidades().catch(() => {}); });
+// celular esperando o primeiro save do PC
+setInterval(() => { if (noCelular && conta && !conta.carreiras.length && !document.hidden) buscarNovidades().catch(() => {}); }, 20_000);
+const verSeChegou = async () => { try { if (!await buscarNovidades()) moAviso(T`Ainda não chegou nada novo do PC.`); } catch (e) { moAviso(e.message, "erro"); } };
 async function desconectar() {
   await api("POST", "desconectar", {}).catch(() => {});
   sessao = conta = meuSave = null;
@@ -67,8 +85,10 @@ async function renderMeus() {
   outro.innerHTML = "";                                  // as duas partes usam os mesmos nomes por dentro
   if (!conta) { el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${P.titulo}</h2></header><p>${P.convite}</p>
       <p><button class="btn" data-f="entrar">${T`Criar conta ou entrar`}</button> <button class="btn-papel" data-f="ir" data-id="enviar">${T`Como funciona`}</button></p></div>`; return; }
-  if (!meuSave) { el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${P.titulo}</h2></header><p class="vazio">${T`Ainda não chegou nenhum save seu. Envie o save e as suas telas aparecem aqui.`}</p>
-      <p><button class="btn" data-f="ir" data-id="enviar">${T`Enviar o save`}</button></p></div>`; return; }
+  if (!meuSave) { el.innerHTML = `<div class="conteudo"><header class="pag-topo"><h2>${P.titulo}</h2></header>${noCelular ? `<p class="vazio">${T`Falta enviar o save pelo PC. Assim que ele chegar, esta tela se enche sozinha.`}</p>
+      <p><button class="btn" data-f="conectarAparelho">${T`Ligar o PC`}</button> <button class="btn-papel" data-f="verSeChegou">${T`Já enviei, atualizar`}</button></p></div>`
+    : `<p class="vazio">${T`Ainda não chegou nenhum save seu. Envie o save e as suas telas aparecem aqui.`}</p>
+      <p><button class="btn" data-f="ir" data-id="enviar">${T`Enviar o save`}</button></p></div>`}`; return; }
   const c = conta.carreiras.find(x => x.carreira === meuSave) || {};
   el.innerHTML = `<div class="conteudo cacadas"><header class="pag-topo"><h2>${P.titulo}</h2><p>${T`Lido do save em ${quandoHora(c.atualizado)}. Só você vê esta parte.`}</p>
       ${conta.carreiras.length > 1 ? `<select class="meus-save" data-m="trocarSave" aria-label="${T`Save`}">${conta.carreiras.map(x => `<option value="${esc(x.carreira)}" ${x.carreira === meuSave ? "selected" : ""}>${nomeSave(x.carreira)} · ${nAbates(x.abates)}</option>`).join("")}</select>` : ""}
@@ -111,7 +131,7 @@ const ACOES = { ir: d => { rkPilha = []; ir(d.id); }, entrar, desconectar, abrir
   fichaPublica: async d => { try { conta.ficha_publica = (await api("POST", "ficha_publica", { valor: d.valor === "1" })).ficha_publica; renderEnviar(); moAviso(conta.ficha_publica ? T`Ficha completa aberta para todos.` : T`Ficha fechada. Some para os outros em alguns minutos.`, "ok"); } catch (e) { moAviso(e.message, "erro"); } },
   verAbate: async d => { ir("meus"); meuAba = abaDe.meus = "abates"; histFicha = { id: Number(d.id), ts: Number(d.ts) }; await renderMeus(); rolo().scrollTop = 0; },
   envEscolher: () => $("env-arq").click(), envCenso: () => $("env-censo").click(), copiarTxt: d => copiar(d.txt), copiarRec: () => copiar($("rec-cod").textContent),
-  conectarAparelho, novaRecuperacao, apagarConta, autoDesligar: () => autoDesligar(),
+  conectarAparelho, verSeChegou, entrarPasso: d => entrarPasso(d.id), recGuardada: () => { moFecharModal(); if (noCelular && !conta?.carreiras.length) conectarAparelho(); }, novaRecuperacao, apagarConta, autoDesligar: () => autoDesligar(),
   atualizar: async () => { await verConta().catch(e => moAviso(e.message, "erro")); renderMeus(); } };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-f]");
@@ -137,7 +157,7 @@ async function abrirEndereco() {
   const c = /^#c=([\w-]{8,9})$/.exec(location.hash);
   if (location.hash) history.replaceState(null, "", location.pathname);   // o código não fica no endereço
   if (!c) return "ranking";
-  try { await trocar(c[1]); return "meus"; } catch (e) { moAviso(e.message, "erro"); return "ranking"; }
+  try { return await trocar(c[1]) ? conta.carreiras.length || noCelular ? "meus" : "enviar" : "ranking"; } catch (e) { moAviso(e.message, "erro"); return "ranking"; }
 }
 window.addEventListener("hashchange", async () => { if (location.hash) ir(await abrirEndereco()); });
 (async () => {

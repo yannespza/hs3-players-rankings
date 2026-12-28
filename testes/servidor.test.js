@@ -278,6 +278,24 @@ test("platinas repetidas: valem uma vez nos pontos, mas o total aparece", async 
   assert.equal((await pedir("GET", "especie?tag=" + ELK)).d.linhas.find(x => x.apelido === "Três Platinas").platinas, 3);
 });
 
+test("ligar aparelhos: o código avisa quando foi usado, a mesma conta não ganha sessão nova e trocar de conta pede confirmação", async () => {
+  const a = (await pedir("POST", "entrar", { corpo: { apelido: "Liga A", aceite: 2 } })).d, b = (await pedir("POST", "entrar", { corpo: { apelido: "Liga B", aceite: 2 } })).d;
+  const novo = async () => (await pedir("POST", "codigo", { token: a.sessao })).d.codigo, espera = async () => (await pedir("GET", "codigo", { token: a.sessao })).d.esperando;
+  assert.equal((await pedir("GET", "codigo")).s, 401);
+  assert.equal(await espera(), false);
+  const c = await novo();
+  assert.equal(await espera(), true);
+  assert.deepEqual((await pedir("POST", "trocar", { corpo: { codigo: c }, token: b.sessao })).d, { outra: "Liga A" });   // só avisa: o código continua valendo
+  assert.equal(await espera(), true);
+  const r = (await pedir("POST", "trocar", { corpo: { codigo: c, trocar: true }, token: b.sessao })).d;
+  assert.equal((await pedir("GET", "eu", { token: r.sessao })).d.apelido, "Liga A");
+  assert.equal(await espera(), false);
+  assert.equal((await pedir("POST", "trocar", { corpo: { codigo: c } })).s, 404);                                        // serve uma vez
+  assert.deepEqual((await pedir("POST", "trocar", { corpo: { codigo: await novo() }, token: a.sessao })).d, { mesma: true });
+  assert.equal(await espera(), false);
+  assert.match((await pedir("POST", "trocar", { corpo: { codigo: await novo() }, token: "x".repeat(43) })).d.sessao, /^[\w-]{40,}$/);   // sessão vencida não atrapalha
+});
+
 test("conta só pelo site: cria, envia o save, guarda o histórico do manejo, volta com o código e apaga", async () => {
   const C = "2026.11.09-10.00.00";
   const c = (await pedir("POST", "entrar", { corpo: { apelido: "Só Site", aceite: 2 } })).d, s = c.sessao;

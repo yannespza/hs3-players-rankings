@@ -50,13 +50,13 @@ const parouHtml = () => `<details class="cac-bloco guia-envio" data-ajuda="parou
     <li>${T`<b>Apareceu "Não reconheci este save"?</b> O jogo mudou o formato numa atualização e a leitura precisa ser ajustada. Os seus abates continuam no save e entram depois.`}</li>
     <li>${T`<b>Nada resolveu?</b> Use o botão "Escolher o save" na aba Enviar depois de jogar. Ele não depende da leitura automática.`}</li></ul></details>`;
 const ajudaHtml = () => `<div class="guia-grade"><details class="cac-bloco guia-envio" data-ajuda="como" ${comoAberta() ? "open" : ""}><summary><h3>${T`Como entrar no ranking`}</h3></summary>
-    <p>${T`O site lê o save do jogo aqui no navegador e envia só os abates. Não instala nada e não muda nada no jogo.`}</p><ol>
+    ${noCelular ? `<p>${T`O PC envia o save e o celular mostra tudo.`} ${T`Não instala nada e não muda nada no jogo.`}</p>${passosCelular()}` : `<p>${T`O site lê o save do jogo aqui no navegador e envia só os abates. Não instala nada e não muda nada no jogo.`}</p><ol>
     <li>${T`Crie a conta: só um apelido, sem e-mail e sem senha.`}</li>
     <li>${T`Aperte <b>Windows + R</b>, cole este caminho e aperte Enter:`}<br><code>${esc(PASTA_SAVE)}</code> <button class="btn-papel" data-f="copiarTxt" data-txt="${esc(PASTA_SAVE)}">${T`Copiar`}</button></li>
     <li>${T`Abra a pasta que começa com "steam" e arraste o <b>saveslot_0.sav</b> para esta página.`}</li>
-    <li>${T`Quando aparecer "Leitura automática ligada", deixe a página aberta e vá jogar. Ela pode ficar atrás do jogo: os abates novos sobem sozinhos quando o jogo salva.`}</li></ol>
+    <li>${T`Quando aparecer "Leitura automática ligada", deixe a página aberta e vá jogar. Ela pode ficar atrás do jogo: os abates novos sobem sozinhos quando o jogo salva.`}</li></ol>`}
     <p>${conta ? `<button class="btn" data-f="ir" data-id="enviar">${T`Ir para Enviar`}</button>` : `<button class="btn" data-f="entrar">${T`Criar conta ou entrar`}</button>`}</p>
-    <p class="item-sub">${T`A leitura automática funciona no Chrome e no Edge. Em outro navegador, use "Escolher o save" na aba Enviar.`} ${T`Precisa do jogo de PC (Steam) e de um computador para enviar o save. Depois dá para ver tudo pelo celular.`}</p></details>${parouHtml()}</div>`;
+    ${noCelular ? "" : `<p class="item-sub">${T`A leitura automática funciona no Chrome e no Edge. Em outro navegador, use "Escolher o save" na aba Enviar.`} ${T`Precisa do jogo de PC (Steam) e de um computador para enviar o save. Depois dá para ver tudo pelo celular.`}</p>`}</details>${parouHtml()}</div>`;
 async function renderRanking() {
   const el = $("p-ranking"), r = rkRes;
   if (rkTopo()) return RK_TELAS[rkTopo().t]();
