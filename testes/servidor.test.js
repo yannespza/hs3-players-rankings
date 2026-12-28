@@ -267,6 +267,17 @@ test("melhor abate é o de maior medalha, não o de mais pontos (a fêmea tem ta
   assert.deepEqual([g.ouros, g.bronzes, g.especies], [1, 0, 1]);                  // o geral e a página do caçador contam igual
 });
 
+test("platinas repetidas: valem uma vez nos pontos, mas o total aparece", async () => {
+  const C = "2026.11.12-10.00.00", j = await entrar("Três Platinas");
+  await mandar(j.token, [abate(91, 480), abate(92, 475), abate(93, 470), abate(94, 250)], C);
+  assert.equal(medalha(ELK, 0, 470), 4);
+  const d = (await pedir("GET", "ranking")).d;
+  for (const l of [d.geral, d.classes.grandes]) { const g = l.find(x => x.apelido === "Três Platinas"); assert.deepEqual([g.pontos, g.platinas, g.platinas_todas, g.especies], [8, 1, 3, 1]); }
+  const c = (await pedir("GET", "cacador?apelido=" + encodeURIComponent("Três Platinas"))).d.linhas;
+  assert.deepEqual(c.map(x => [x.pontos, x.platinas]), [[480, 3]]);            // só o melhor aparece; os outros viram número
+  assert.equal((await pedir("GET", "especie?tag=" + ELK)).d.linhas.find(x => x.apelido === "Três Platinas").platinas, 3);
+});
+
 test("conta só pelo site: cria, envia o save, guarda o histórico do manejo, volta com o código e apaga", async () => {
   const C = "2026.11.09-10.00.00";
   const c = (await pedir("POST", "entrar", { corpo: { apelido: "Só Site", aceite: 2 } })).d, s = c.sessao;
