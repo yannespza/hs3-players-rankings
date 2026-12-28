@@ -25,7 +25,7 @@ function envDesenhar() {
     : env.feito ? `<div class="env-feito"><b>${T`${fmt(env.feito.validos)} abates lidos do save.`}</b>
         <span>${env.feito.novos === 1 ? T`1 novo entrou no ranking.` : env.feito.novos ? T`${fmt(env.feito.novos)} novos entraram no ranking.` : T`Nenhum abate novo desde o último envio.`}
         ${env.feito.fora ? " " + T`${fmt(env.feito.fora)} já estavam em outra conta e não entraram.` : ""}${env.feito.recusados ? " " + T`${fmt(env.feito.recusados)} não passaram na conferência do site.` : ""}</span>
-        <span class="item-sub">${T`O ranking mostra a mudança em até 2 minutos, só com o melhor de cada espécie. Os outros ficam em Caçadas.`}${env.feito.avisos.includes("censo") ? " " + T`O histórico do leitor antigo não pôde ser lido e ficou de fora.` : ""}</span>
+        <span class="item-sub">${T`O ranking muda em até 2 minutos. Valem os seus 3 melhores de cada espécie; todos os abates ficam em Caçadas.`}${env.feito.avisos.includes("censo") ? " " + T`O histórico do leitor antigo não pôde ser lido e ficou de fora.` : ""}</span>
         <p><button class="btn" data-f="ir" data-id="meus">${T`Ver minhas caçadas`}</button> <button class="btn-papel" data-f="ir" data-id="ranking">${T`Ver o ranking`}</button>${noCelular ? "" : ` <button class="btn-papel" data-f="conectarAparelho">${T`Ver no celular`}</button>`}</p></div>`
       : `<p class="env-andando">${esc(env.txt)}</p><progress max="1" value="${env.parte}"></progress>`;
   const b = $("env-escolher");
@@ -327,7 +327,7 @@ const passosCelular = () => `<ol><li>${T`Crie a conta aqui no celular ou no PC. 
     <li>${T`Envie o save pelo PC. Os seus abates, troféus e o mapa aparecem aqui também.`}</li></ol>`;
 function renderEnviar() {
   const vista = `<section class="cac-bloco"><h3>${T`O que fica à vista`}</h3><ul>
-      <li>${T`<b>Todos veem:</b> o seu apelido, os desafios que você cria, o seu melhor abate de cada espécie com a ficha completa (arma, cada tiro, distância, órgãos, vento, horário do jogo e nota da caçada), quantas platinas você tem e o resumo dos abates que somam na competição do mês.`}${conta ? ` <br>${conta.ficha_publica ? T`A ficha completa está <b>aberta</b>.` : T`A ficha completa está <b>fechada</b>.`} <button class="btn-papel" data-f="fichaPublica" data-valor="${conta.ficha_publica ? 0 : 1}">${conta.ficha_publica ? T`Fechar para os outros` : T`Abrir para todos`}</button>` : ""}</li>
+      <li>${T`<b>Todos veem:</b> o seu apelido, os desafios que você cria, o seu melhor abate de cada espécie com a ficha completa (arma, cada tiro, distância, órgãos, vento, horário do jogo e nota da caçada), as medalhas dos seus 3 melhores de cada espécie e o resumo dos abates que somam na competição do mês.`}${conta ? ` <br>${conta.ficha_publica ? T`A ficha completa está <b>aberta</b>.` : T`A ficha completa está <b>fechada</b>.`} <button class="btn-papel" data-f="fichaPublica" data-valor="${conta.ficha_publica ? 0 : 1}">${conta.ficha_publica ? T`Fechar para os outros` : T`Abrir para todos`}</button>` : ""}</li>
       <li>${T`<b>Só você vê:</b> a lista completa dos seus abates, o lugar deles no mapa, o Manejo, o Jornal e a Linha do tempo.`}</li>
       <li>${T`<b>Nunca sai do seu computador:</b> o arquivo do save, o seu nome e o seu número da Steam.`}</li></ul></section>`;
   const leitor = `<section class="cac-bloco"><h3>${T`Leitor instalado (opcional)`}</h3>

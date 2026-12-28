@@ -220,7 +220,6 @@ button.ficha-l:hover { background: var(--papel-3); }
 .guia-envio > p { margin: 10px 0; }
 .guia-envio ol, .guia-envio ul { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; }
 .guia-envio code { font: 600 13px ui-monospace, Consolas, monospace; background: rgba(0, 0, 0, .07); padding: 3px 6px; border-radius: 4px; word-break: break-all; }
-.rk-todas { display: block; font-size: 11px; color: var(--liquen); }
 /* ligar o PC e o celular */
 .conta-qr { display: block; width: min(260px, 70vw); height: auto; margin: 6px auto; border-radius: 6px; }
 .conta-jan ol, .guia-envio + ol { margin: 6px 0; padding-left: 20px; display: grid; gap: 8px; }
@@ -228,3 +227,14 @@ button.ficha-l:hover { background: var(--papel-3); }
 .con-ok { color: #2f6b2f; }
 body.noite .con-ok { color: #8fd08f; }
 .env-aqui { margin-top: 10px; } .env-aqui summary { cursor: pointer; font-size: 13px; color: var(--liquen); }
+/* as 3 vagas de cada espécie */
+.vagas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 2px 0; }
+.vaga { font: 700 11px var(--cond); letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 10px; border: 1.5px dashed var(--linha-2, currentColor); color: var(--liquen); white-space: nowrap; }
+.vaga.bronze, .vaga.prata, .vaga.ouro, .vaga.platina { border: 1.5px solid currentColor; }
+.vaga.bronze { color: var(--med-bronze); } .vaga.prata { color: var(--med-prata); } .vaga.ouro { color: var(--med-ouro); } .vaga.platina { color: var(--med-platina); }
+.vagas > strong { font: 700 15px var(--cond); color: var(--tinta); }
+.regra-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 14px; padding: 10px 14px; border-left: 4px solid var(--ferrugem); background: var(--papel-2, rgba(0, 0, 0, .05)); border-radius: 4px; }
+.regra-faixa p { margin: 0; }
+.regras h4 { margin: 16px 0 6px; font: 700 13px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; }
+.regras ul { margin: 0; padding-left: 20px; display: grid; gap: 7px; }
+.regras p { margin: 8px 0 4px; }
